@@ -19,7 +19,7 @@ test("여행지를 고르면 담은 곳으로 일정과 예산을 만든다", as
   await expect(page.getByRole("link", { name: /영응사/ })).toHaveCount(0);
 
   await page.getByRole("button", { name: "예산", exact: true }).click();
-  await expect(page.getByRole("cell", { name: "항공", exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "항공(왕복)", exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "검증 리포트" }).click();
   await expect(page.getByText("검증 등급 분포")).toBeVisible();
@@ -33,6 +33,26 @@ test("다른 도시는 이름을 적어야 일정을 만들 수 있고, 항공�
   await page.getByLabel("도시 1").fill("Lisbon");
   await expect(make).toBeEnabled();
   await expect(page.getByLabel(/항공료/)).toHaveValue("");
+});
+
+test("검색과 지역 목록에서 해외·국내 여행지를 골라 일정을 만든다", async ({ page }) => {
+  await page.goto("/");
+  const search = page.getByRole("searchbox", { name: "여행지 검색" });
+  await search.fill("리스본");
+  await page.getByRole("button", { name: /^리스본/ }).click();
+  await expect(page.getByRole("heading", { name: "리스본", exact: true })).toBeVisible();
+  await expect(page.getByText(/인천에서 직항/)).toBeVisible();
+
+  await search.fill("");
+  await page.getByRole("button", { name: "국내", exact: true }).click();
+  await page.getByRole("button", { name: /^안동/ }).click();
+  await expect(page.getByText("KTX·SRT 정차역")).toBeVisible();
+  await page.getByRole("button", { name: "일정 만들기" }).click();
+  await expect(page.getByRole("heading", { name: /^안동 2박 3일/ })).toBeVisible({ timeout: 60_000 });
+
+  await search.fill("레이캬비크");
+  await page.getByRole("button", { name: /직접 입력/ }).click();
+  await expect(page.getByLabel("도시 1")).toHaveValue("레이캬비크");
 });
 
 test("잘못된 입력은 서버가 422 로 거절한다", async ({ request }) => {

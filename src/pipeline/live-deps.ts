@@ -2,7 +2,7 @@ import "server-only";
 import type { PipelineDeps } from "./run";
 import type { GeoContext, TripQuery } from "@/agents/types";
 import { resolveContextLive } from "@/agents/fetchers/context";
-import { resolveContextOffline } from "@/agents/offline/geocode";
+import { resolveContextFromCatalog, resolveContextOffline } from "@/agents/offline/geocode";
 import { dateHolidaysReader } from "@/agents/offline/holidays";
 import { discoverPois, discoverRestaurants, discoverHotels, wikiNearbyWide } from "@/agents/fetchers/osm-discovery";
 import { buildPoiFacts, buildRestaurantFacts, buildHotelFacts, type PoiSeed } from "@/agents/poi-build";
@@ -34,6 +34,8 @@ import { CurrencyInfoSchema, LogisticsInfoSchema } from "@/core/schema/domains.s
  * 확보한다(느린 Nominatim 때문에 상위 safe(8s) 캡에 걸려 빈 일정이 나오던 문제 해결).
  */
 async function resolveContextResilient(city: string, q: TripQuery): Promise<GeoContext> {
+  const known = resolveContextFromCatalog(city, q);
+  if (known) return known;
   const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 6_000));
   try {
     const live = await Promise.race([resolveContextLive(city, q), timeout]);

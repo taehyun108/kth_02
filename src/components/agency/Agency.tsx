@@ -3,12 +3,13 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import type { TripQuery } from "@/agents/types";
 import type { Itinerary } from "@/core/types/itinerary";
-import { CATALOG_CHECKED_AT, cityKo, DESTINATIONS, findDestination, type Destination } from "@/catalog";
+import { CATALOG_CHECKED_AT, cityKo, DEFAULT_NIGHTS, DESTINATIONS, findDestination, findPlace, PLACES_CHECKED_AT, type Destination, type Place } from "@/catalog";
 import { krw } from "@/lib/format";
 import { addDays, manwon, previewBudget } from "@/lib/trip";
 import { CustomCities } from "./CustomCities";
 import { DestinationDetail } from "./DestinationDetail";
 import { DestinationPicker } from "./DestinationPicker";
+import { PlaceDetail } from "./PlaceDetail";
 import { TripForm, type TripFormState } from "./TripForm";
 import { TripResult } from "./TripResult";
 
@@ -16,7 +17,7 @@ import { TripResult } from "./TripResult";
 const SEOUL_AIRPORTS = ["ICN", "GMP", "SEL"];
 
 const LINE_LABEL: Record<string, string> = {
-  flight: "왕복 항공",
+  flight: "왕복 교통",
   lodging: "숙박",
   food: "식사",
   local_transport: "현지 교통",
@@ -46,11 +47,14 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
   const resultRef = useRef<HTMLElement>(null);
 
   const dest = findDestination(destId);
-  const cities = dest ? dest.cities : custom.cities.map((c) => c.trim()).filter(Boolean);
+  const place = dest ? undefined : findPlace(destId);
+  const domestic = dest?.region === "korea" || place?.cc === "KR";
+  const refFare = dest?.flight.fare_mid_krw ?? place?.air?.fare_krw ?? 0;
+  const cities = dest ? dest.cities : place ? [place.city] : custom.cities.map((c) => c.trim()).filter(Boolean);
   const minNights = Math.max(0, cities.length - 1);
 
   const plan = useMutation({
-    mutationFn: async (v: { query: TripQuery; dest: Destination | undefined }) => {
+    mutationFn: async (v: { query: TripQuery; dest: Destination | undefined; place: Place | undefined }) => {
       const res = await fetch("/api/plan", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -61,7 +65,7 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
         timeout?: boolean;
         issues?: { message: string }[];
       };
-      if (res.ok) return { itinerary: body as Itinerary, dest: v.dest };
+      if (res.ok) return { itinerary: body as Itinerary, dest: v.dest, place: v.place };
       if (res.status === 429) throw new Error("요청이 많습니다. 1분 뒤에 다시 시도해 주세요.");
       if (res.status === 422) throw new Error(`여행 조건을 확인해 주세요. ${body.issues?.[0]?.message ?? ""}`);
       if (body.timeout && body.error) throw new Error(body.error);
@@ -77,7 +81,7 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
     setForm((f) => {
       const next = { ...f, ...p };
       // 참고가를 그대로 두고 출발지만 바꾸면 그 공항의 요금이 아니므로 비운다.
-      if (p.origin !== undefined && dest && f.airfare === dest.flight.fare_mid_krw && !SEOUL_AIRPORTS.includes(p.origin.trim().toUpperCase())) {
+      if (p.origin !== undefined && refFare > 0 && f.airfare === refFare && !SEOUL_AIRPORTS.includes(p.origin.trim().toUpperCase())) {
         next.airfare = 0;
       }
       return next;
@@ -86,6 +90,7 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
 
   const choose = (id: string) => {
     const d = findDestination(id);
+    const p = d ? undefined : findPlace(id);
     setDestId(id);
     setSpots(d ? d.spots.map((s) => s.id) : []);
     setForm((f) => {
@@ -93,8 +98,8 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
       return {
         ...f,
         origin: fromSeoul ? (d?.flight.from ?? "ICN") : f.origin,
-        nights: d?.recommended_nights ?? f.nights,
-        airfare: d && fromSeoul ? d.flight.fare_mid_krw : 0,
+        nights: d?.recommended_nights ?? (p ? DEFAULT_NIGHTS[p.region] : f.nights),
+        airfare: fromSeoul ? (d?.flight.fare_mid_krw ?? p?.air?.fare_krw ?? 0) : 0,
       };
     });
     requestAnimationFrame(() => detailRef.current?.scrollIntoView({ block: "start" }));
@@ -105,20 +110,21 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
     nights,
     party: { adults: form.adults, children: form.children },
     airfare_krw: form.airfare,
-    domestic: dest?.region === "korea",
+    domestic,
   });
-  const usesReference = dest !== undefined && form.airfare === dest.flight.fare_mid_krw;
+  const usesReference = refFare > 0 && form.airfare === refFare;
   const airfareHint = usesReference
-    ? `${CATALOG_CHECKED_AT}에 조회한 직항 요금의 중간값입니다. 확인한 요금이 있으면 바꿔 주세요.`
+    ? `${dest ? `${CATALOG_CHECKED_AT}에 조회한 직항 요금의 중간값` : `${PLACES_CHECKED_AT}에 조회한 직항의 평소 요금`}입니다. 확인한 요금이 있으면 바꿔 주세요.`
     : form.airfare
       ? "입력한 요금으로 계산합니다."
-      : "비워 두면 합계에 항공료가 빠집니다.";
+      : "비워 두면 합계에 항공료나 교통비가 빠집니다.";
 
   const submit = () => {
     if (plan.isPending || cities.length === 0) return;
-    const country = dest?.country ?? custom.country.trim();
+    const country = dest?.country ?? place?.country ?? custom.country.trim();
     plan.mutate({
       dest,
+      place,
       query: {
         origin: form.origin.trim() || "ICN",
         ...(country ? { country } : {}),
@@ -138,13 +144,20 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
     });
   };
 
-  const title = dest ? dest.title : cities.map(cityKo).join(" · ") || "다른 도시";
+  const title = dest ? dest.title : place ? place.ko : cities.map(cityKo).join(" · ") || "다른 도시";
   const cta = plan.isPending ? "일정 만드는 중" : "일정 만들기";
 
   return (
     <>
       <div className="mx-auto max-w-6xl space-y-12 px-4 pt-8 pb-32 lg:pb-16">
-        <DestinationPicker selected={destId} onSelect={choose} />
+        <DestinationPicker
+          selected={destId}
+          onSelect={choose}
+          onCustom={(city) => {
+            setCustom({ country: "", cities: [city] });
+            choose("custom");
+          }}
+        />
 
         <form
           onSubmit={(e) => {
@@ -162,6 +175,8 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
                 origin={form.origin}
                 startDate={form.start}
               />
+            ) : place ? (
+              <PlaceDetail place={place} origin={form.origin} startDate={form.start} />
             ) : (
               <CustomCities country={custom.country} cities={custom.cities} onChange={setCustom} />
             )}
@@ -173,7 +188,7 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
               {title}
               {dest && `, 담은 곳 ${spots.length}곳`}
             </p>
-            <TripForm form={{ ...form, nights }} onChange={patch} minNights={minNights} airfareHint={airfareHint} />
+            <TripForm form={{ ...form, nights }} onChange={patch} minNights={minNights} airfareHint={airfareHint} domestic={domestic} />
             <dl className="mt-4 space-y-1.5 border-t border-line pt-4 text-sm">
               {preview.lines.map((l) => (
                 <div key={l.category} className="flex justify-between">
@@ -187,7 +202,7 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
               </div>
             </dl>
             <p className="mt-1 text-xs text-muted">
-              숙박·식사·현지 교통은 계획용 가정치입니다.{!form.airfare && " 항공료는 빠져 있습니다."} 입장료
+              숙박·식사·현지 교통은 계획용 가정치입니다.{!form.airfare && ` ${domestic ? "목적지까지 가는 교통비" : "항공료"}는 빠져 있습니다.`} 입장료
               {cities.length > 1 && "와 도시 간 이동비"}는 일정이 나온 뒤 더합니다.
             </p>
             <button
@@ -231,7 +246,7 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
               {plan.error.message}
             </p>
           )}
-          {plan.data && <TripResult itinerary={plan.data.itinerary} dest={plan.data.dest} />}
+          {plan.data && <TripResult itinerary={plan.data.itinerary} dest={plan.data.dest} place={plan.data.place} />}
         </section>
       </div>
     </>

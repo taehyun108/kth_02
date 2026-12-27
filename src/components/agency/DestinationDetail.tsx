@@ -155,7 +155,7 @@ export function HowToGo({ dest, origin, startDate }: { dest: Destination; origin
   );
 }
 
-function Ext({ href, children }: { href: string; children: React.ReactNode }) {
+export function Ext({ href, children }: { href: string; children: React.ReactNode }) {
   return (
     <a href={href} target="_blank" rel="noreferrer" className="inline-block py-1 text-brand underline underline-offset-4">
       {children}

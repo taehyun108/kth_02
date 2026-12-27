@@ -1,6 +1,7 @@
 import "server-only";
 import cities from "all-the-cities";
 import countryToCurrency from "country-to-currency";
+import { matchPlace } from "@/catalog";
 import type { GeoContext, TripQuery } from "../types";
 import type { GeoPoint } from "@/core/types/domains";
 
@@ -65,6 +66,18 @@ export function offlineGeocode(city: string, countryCode?: string): OfflineConte
   const currency =
     (countryToCurrency as Record<string, string>)[best.country] ?? "USD";
   return { center: { lat, lng }, country_code: best.country, currency_code: currency };
+}
+
+/** 여행지 목록에 있는 도시면 확인해 둔 좌표를 바로 쓴다(동명 도시 혼동·외부 지연 방지). */
+export function resolveContextFromCatalog(city: string, query: TripQuery): GeoContext | null {
+  const p = matchPlace(city, query.country);
+  if (!p) return null;
+  return {
+    destination: city,
+    center: { lat: p.loc[0], lng: p.loc[1] },
+    country_code: p.cc,
+    currency_code: (countryToCurrency as Record<string, string>)[p.cc] ?? "USD",
+  };
 }
 
 /** resolveContext 폴백: 온라인 지오코딩 실패 시 오프라인 데이터로 컨텍스트 구성. */

@@ -19,7 +19,7 @@ export default function Home() {
             전통 명소부터 요즘 뜨는 곳까지
           </h1>
           <p className="mt-3 max-w-2xl text-white/85 sm:text-lg">
-            여행지와 날짜를 고르면 가는 방법, 하루하루 일정, 예산을 한 번에 짜 드립니다.
+            국내 모든 시·군과 해외 직항 도시 중에 고르면 가는 방법, 하루하루 일정, 예산을 한 번에 짜 드립니다.
           </p>
           <a
             href="#destinations"

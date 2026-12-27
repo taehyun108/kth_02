@@ -2,7 +2,7 @@ import type { GeoPoint } from "@/core/types/domains";
 
 /** 여행지 카탈로그 — 직접 조회해 확인한 값만 담고, 항목마다 출처를 붙인다(§0). */
 
-export type Region = "japan" | "asia" | "europe" | "korea";
+export type Region = "korea" | "japan" | "china" | "seasia" | "casia" | "europe" | "america" | "oceania";
 /** classic=전통 명소, hot=요즘 뜨는 곳(최근 개장·재단장했거나 최근 매체가 추천한 곳). */
 export type SpotKind = "classic" | "hot";
 
@@ -63,4 +63,31 @@ export interface Destination {
   access_note?: string;
   access_source: CatalogSource;
   spots: Spot[];
+}
+
+/** 상세 안내 없이 목록으로만 제공하는 여행지. 명소는 일정을 만들 때 자동으로 찾는다. */
+export interface Place {
+  /** 파이프라인에 넘기는 도시명. 목록 안에서 겹치지 않는다. */
+  city: string;
+  ko: string;
+  /** 나라 이름, 국내는 시·도. */
+  area: string;
+  country: string;
+  /** ISO 3166-1 alpha-2 */
+  cc: string;
+  region: Region;
+  /** 도심 좌표 [위도, 경도]. */
+  loc: [number, number];
+  intro: string;
+  air?: {
+    iata: string;
+    /** 직항이 뜨는 국내 공항. */
+    from: string[];
+    minutes?: number;
+    fare_krw?: number;
+    /** 계절편·운항 예정 등. 연중 다니는 편이 있으면 없다. */
+    note?: string;
+  };
+  /** KTX·SRT 정차역(가운뎃점으로 구분). */
+  ktx?: string;
 }
