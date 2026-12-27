@@ -6,12 +6,12 @@ import { krw, localAmount, isoToLocalTime } from "@/lib/format";
 import { isRenderable } from "@/core/types/verified-fact";
 
 const CATEGORY_LABEL: Record<string, string> = {
-  flight: "✈️ 항공",
-  intercity: "🚆 도시간 이동",
-  lodging: "🏨 숙박",
-  food: "🍽 식사",
-  admission: "🎟 입장료",
-  local_transport: "🚇 현지 교통",
+  flight: "항공",
+  intercity: "도시간 이동",
+  lodging: "숙박",
+  food: "식사",
+  admission: "입장료",
+  local_transport: "현지 교통",
 };
 
 /** 예산 대시보드 (§8-4). 검증(입장료)·추정(가정) 항목을 신뢰도로 구분해 표기. */
@@ -25,7 +25,7 @@ export function BudgetBreakdown({
   const c = budget.currency && isRenderable(budget.currency) ? budget.currency.value : null;
 
   return (
-    <div className="rounded-lg border border-black/10 p-4 dark:border-white/10">
+    <div className="panel p-4">
       <div className="mb-3 flex items-center justify-between">
         <h3 className="font-semibold">예산</h3>
         {budget.currency && (

@@ -1,25 +1,80 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #0a0a0a;
+  --bg: #f3f7f7;
+  --surface: #ffffff;
+  --ink: #10262b;
+  --muted: #52676c;
+  --line: #d5e0e1;
+  --brand: #0a5a66;
+  --brand-soft: #e0eff0;
+  --on-brand: #ffffff;
+  --cta: #cc3c28;
+  --hot: #b3341f;
+  --hot-soft: #fdeae5;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --bg: #0c1719;
+    --surface: #142326;
+    --ink: #e6efef;
+    --muted: #9db1b4;
+    --line: #2a3d41;
+    --brand: #6cc3cd;
+    --brand-soft: #17383d;
+    --on-brand: #08262b;
+    --cta: #cc3c28;
+    --hot: #ff9d87;
+    --hot-soft: #42201a;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-on-brand: var(--on-brand);
+  --color-cta: var(--cta);
+  --color-hot: var(--hot);
+  --color-hot-soft: var(--hot-soft);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
   }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: ui-sans-serif, system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }
 
 @layer components {
   .input {
-    @apply rounded border border-black/15 bg-transparent px-2 py-1 text-sm outline-none focus:border-blue-500 dark:border-white/20;
+    @apply h-11 w-full rounded-md border border-line bg-surface px-3 text-base text-ink outline-none focus:border-brand;
+  }
+  textarea.input {
+    @apply h-auto py-2;
+  }
+  .panel {
+    @apply rounded-lg border border-line bg-surface;
   }
 }

@@ -90,6 +90,8 @@ export interface BudgetInput {
   tier?: BudgetTier;
   /** 국내여행(원화 기준, 환전 불필요). */
   domestic?: boolean;
+  /** 1인 왕복 항공료(원) — 조회된 항공편 요금이 없을 때 사용. */
+  airfare_krw?: number;
   checkedAt?: string;
 }
 
@@ -128,6 +130,8 @@ export function estimateBudget(input: BudgetInput): BudgetEstimate {
       sources: flightPrice.sources,
       verification: { ...flightPrice.verification, checked_at: checkedAt },
     }));
+  } else if (input.airfare_krw) {
+    push("flight", "항공(왕복)", estimateMoney(input.airfare_krw * heads, "입력한 1인 왕복 요금×인원", checkedAt));
   }
 
   // 2) 도시 간 이동
@@ -183,6 +187,7 @@ export function estimateBudget(input: BudgetInput): BudgetEstimate {
   const noteBase = domestic
     ? "국내여행(원화 기준). 숙박·식사·교통은 계획용 추정이며 실제 요금은 검색 링크에서 확인하세요."
     : "숙박·식사·교통·도시간 이동은 계획용 '추정(가정)'입니다. 실제 요금은 검색 링크에서 확인하세요.";
+  const noteFlight = lines.some((l) => l.category === "flight") ? "" : " 항공료는 포함되지 않았습니다.";
   const noteTier = tier === "budget" ? " 예산에 맞춰 최소비용으로 재구성했습니다." : "";
 
   return {
@@ -191,7 +196,7 @@ export function estimateBudget(input: BudgetInput): BudgetEstimate {
     total_krw,
     verified_krw,
     per_person_krw: heads > 0 ? Math.round(total_krw / heads) : total_krw,
-    note: noteBase + noteTier,
+    note: noteBase + noteFlight + noteTier,
     ...(budget_krw !== undefined ? { budget_krw } : {}),
     tier,
     over_budget,

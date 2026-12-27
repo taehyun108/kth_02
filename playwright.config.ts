@@ -11,8 +11,9 @@ function findChrome(): string | undefined {
   if (!existsSync(base)) return undefined;
   const dir = readdirSync(base).find((d) => d.startsWith("chromium-"));
   if (!dir) return undefined;
-  const bin = join(base, dir, "chrome-linux", "chrome");
-  return existsSync(bin) ? bin : undefined;
+  return ["chrome-linux64", "chrome-linux"]
+    .map((d) => join(base, dir, d, "chrome"))
+    .find((bin) => existsSync(bin));
 }
 const chromePath = findChrome();
 

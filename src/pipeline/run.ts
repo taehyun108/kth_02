@@ -20,6 +20,7 @@ import { flightWindow } from "@/planner/flight-window";
 import { estimateBudget } from "@/planner/budget";
 import { planTransfers, type CityNode } from "@/agents/transfer-agent";
 import { dayCount, allocateNights } from "@/agents/schema";
+import { mergePicks, pickedSpots, spotFact } from "@/catalog";
 
 /**
  * 파이프라인 의존성. 수집 에이전트는 내부에서 verifier 를 거쳐 VerifiedFact 를
@@ -104,6 +105,14 @@ export async function runPipeline(query: TripQuery, deps: PipelineDeps): Promise
     if (b.ctx === null) notes.push(`'${b.city}' 컨텍스트 조회 실패로 해당 도시 일정을 비웠습니다.`);
   }
 
+  const placed = new Set(days.flatMap((d) => d.items.map((i) => i.name)));
+  const missed = cityNames.flatMap((c) => pickedSpots(query.spots, c)).filter((s) => !placed.has(s.name));
+  if (missed.length > 0) {
+    notes.push(
+      `담은 곳 중 시간이나 휴무일이 맞지 않아 넣지 못한 곳: ${missed.map((s) => s.name_ko).join(", ")}. 날짜를 늘리거나 다른 장소를 빼면 들어갈 수 있습니다.`,
+    );
+  }
+
   // 도시 간 이동방법
   const cityNodes: CityNode[] = resolved.map((b) => ({ name: b.city, center: b.ctx!.center }));
   const transfers = planTransfers(cityNodes);
@@ -121,6 +130,7 @@ export async function runPipeline(query: TripQuery, deps: PipelineDeps): Promise
     party: query.party,
     domestic,
     ...(query.budget_krw !== undefined ? { budget_krw: query.budget_krw } : {}),
+    ...(query.airfare_krw !== undefined ? { airfare_krw: query.airfare_krw } : {}),
   };
   let budget = estimateBudget({ ...baseBudgetInput, tier: "standard" });
   // 예산 초과 시 최소비용으로 재구성
@@ -170,7 +180,7 @@ async function buildCity(
     return { city, ctx: null, pois: [], food: [], hotels: [], weather: [], days: dates.map((d) => emptyDay(d, city)) };
   }
 
-  const [pois, food, hotels, weather] = await Promise.all([
+  const [discovered, food, hotels, weather] = await Promise.all([
     safe(() => deps.collectPois(ctx, query), [] as VerifiedFact<Poi>[], 26_000), // 관광지 수집 우선(넉넉히)
     safe(() => deps.collectFood(ctx, query), [] as VerifiedFact<Restaurant>[], 16_000),
     safe(() => deps.collectHotels(ctx, query), [] as VerifiedFact<Hotel>[], 14_000),
@@ -181,6 +191,8 @@ async function buildCity(
     ),
   ]);
 
+  // 사용자가 담은 장소를 먼저 넣고, 남는 자리를 자동 추천으로 채운다.
+  const pois = mergePicks(pickedSpots(query.spots, city).map(spotFact), discovered, block);
   const renderablePois = pois.filter(hasSourcedValue);
   const renderableFood = food.filter(hasSourcedValue);
   const places: Place[] = renderablePois.map((f, i) => ({

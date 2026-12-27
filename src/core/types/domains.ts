@@ -57,6 +57,10 @@ export interface Poi {
   on_osm?: boolean;
   /** 종일 체류형(테마파크 등) — 하루 코스로 안내. */
   all_day?: boolean;
+  /** 사용자가 카탈로그에서 담은 장소: 전통 명소(classic) / 요즘 뜨는 곳(hot). */
+  pick?: "classic" | "hot";
+  /** 이 시각 전에는 배치하지 않는다(야시장 등). HH:MM */
+  not_before?: string;
 }
 
 // --- food-agent → restaurants.json ---

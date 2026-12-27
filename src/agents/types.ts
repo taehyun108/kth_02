@@ -21,6 +21,10 @@ export interface TripQuery {
   transport: TransportMode[];
   /** 여행 컨셉/느낌(자유 입력) — 장소 선별에 반영. */
   concept?: string;
+  /** 여행지 카탈로그에서 담은 장소 id — 추천보다 먼저 일정에 넣는다. */
+  spots?: string[];
+  /** 1인 왕복 항공료(원). 사용자가 확인한 값 또는 카탈로그 참고가. */
+  airfare_krw?: number;
 }
 
 /** 여행 구성원 구성. */

@@ -42,6 +42,12 @@ export function toHHMM(min: number): string {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
+/** "HH:MM" → 분(자정 기준). */
+function toMinutes(hhmm: string): number {
+  const [h, m] = hhmm.split(":").map(Number);
+  return h! * 60 + m!;
+}
+
 /** 구조화된 영업시간(7요일 배열)에서 [s,e] 창을 수용하는지. 정보 없으면 제약 없음. */
 export function fitsOpeningHours(poi: Poi, weekday: number, startMin: number, endMin: number): boolean {
   if (poi.closed_days?.includes(weekday)) return false;
@@ -107,8 +113,10 @@ export function assembleDay(input: DayAssemblyInput): ItineraryDay {
     const poi = fact.value;
     const leg = input.legMinutes[i] ?? 0;
 
-    // 식사 시간대 진입 시 식당 삽입
-    if (!lunchPlaced && cursor + leg >= PLAN.LUNCH_MIN) {
+    const notBefore = poi.not_before ? toMinutes(poi.not_before) : 0;
+
+    // 식사 시간대 진입 시 식당 삽입(야시장처럼 기다려야 하는 곳이면 그 전에 점심을 먹는다)
+    if (!lunchPlaced && Math.max(cursor + leg, notBefore) >= PLAN.LUNCH_MIN) {
       const at = Math.max(cursor + leg, PLAN.LUNCH_MIN);
       if (placeMeal(input.lunch, at, PLAN.LUNCH_DURATION)) cursor = at + PLAN.LUNCH_DURATION;
       lunchPlaced = true;
@@ -116,7 +124,7 @@ export function assembleDay(input: DayAssemblyInput): ItineraryDay {
 
     // 종일 체류형(테마파크)은 긴 블록으로 배치
     const durationMin = poi.all_day ? PLAN.ALL_DAY_MIN : PLAN.POI_DURATION_MIN;
-    const startMin = cursor + leg;
+    const startMin = Math.max(cursor + leg, notBefore);
     const endMin = startMin + durationMin;
 
     if (endMin > poiCap) {

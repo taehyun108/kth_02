@@ -177,6 +177,7 @@ const LOCALE_SIGNATURE: [RegExp, string][] = [
   [/상하이|shanghai/i, "샤오롱바오, 훠궈, 동파육"],
   [/베이징|beijing/i, "베이징덕(오리구이), 훠궈, 자장면"],
   [/타이베이|taipei|대만|taiwan/i, "샤오롱바오, 우육면, 루러우판, 버블티"],
+  [/다낭|da ?nang|호이안|hoi an/i, "미꽝(비빔 쌀국수), 반베오, 분짜까(어묵 국수)"],
   [/방콕|bangkok|태국|thailand/i, "팟타이, 똠얌꿍, 카오소이, 망고밥"],
   [/바르셀로나|barcelona|스페인|spain/i, "파에야, 타파스, 하몽, 감바스"],
   [/리스본|lisbon|lisboa|포르투|porto|포르투갈|portugal/i, "바칼라우(대구요리), 파스텔 드 나타(에그타르트), 그릴 정어리"],
