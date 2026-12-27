@@ -11,12 +11,20 @@ export interface TripQuery {
   destinations: string[]; // 방문 도시들(순서 = 방문 순서)
   start_date: string; // YYYY-MM-DD
   end_date: string; // YYYY-MM-DD
+  /** 첫날(start_date) 목적지 공항 도착 시각. 현지시간 HH:MM, 사용자 입력. */
+  arrival_time?: string;
+  /** 마지막 날(end_date) 현지 공항 출발 시각. 현지시간 HH:MM, 사용자 입력. */
+  departure_time?: string;
   party: TravelParty; // 여행 구성원
   budget_krw?: number;
   style: TravelStyle[];
   transport: TransportMode[];
   /** 여행 컨셉/느낌(자유 입력) — 장소 선별에 반영. */
   concept?: string;
+  /** 여행지 카탈로그에서 담은 장소 id — 추천보다 먼저 일정에 넣는다. */
+  spots?: string[];
+  /** 1인 왕복 항공료(원). 사용자가 확인한 값 또는 카탈로그 참고가. */
+  airfare_krw?: number;
 }
 
 /** 여행 구성원 구성. */

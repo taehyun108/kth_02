@@ -107,3 +107,19 @@ describe("planTransfers (도시 간 이동)", () => {
     expect(t[0]!.suggested_mode).toBe("flight");
   });
 });
+
+describe("항공료", () => {
+  const base = { currency: null, pois: [], food: [], transfers: [], flights: [], days: 3, nights: 2, party: { adults: 2, children: 1 } };
+  it("입력한 1인 요금을 인원수만큼 더하고 추정(low)으로 표시한다", () => {
+    const b = estimateBudget({ ...base, airfare_krw: 300_000 });
+    const line = b.lines.find((l) => l.category === "flight");
+    expect(line?.amount_krw.value).toBe(900_000);
+    expect(line?.amount_krw.confidence).toBe("low");
+    expect(b.note).not.toContain("항공료는 포함되지 않았습니다");
+  });
+  it("요금이 없으면 항공료가 빠졌다고 알린다", () => {
+    const b = estimateBudget(base);
+    expect(b.lines.some((l) => l.category === "flight")).toBe(false);
+    expect(b.note).toContain("항공료는 포함되지 않았습니다");
+  });
+});

@@ -1,0 +1,104 @@
+"use client";
+import { useState } from "react";
+import dynamic from "next/dynamic";
+import type { Itinerary } from "@/core/types/itinerary";
+import type { VerifiedFact } from "@/core/types/verified-fact";
+import { cityKo, type Destination } from "@/catalog";
+import { BudgetBreakdown } from "@/components/BudgetBreakdown";
+import { ConceptSummary } from "@/components/ConceptSummary";
+import { FlightLinks } from "@/components/FlightLinks";
+import { HotspotLinks } from "@/components/HotspotLinks";
+import { LodgingLinks } from "@/components/LodgingLinks";
+import { SourcePanel, type SourcePanelData } from "@/components/SourcePanel";
+import { Timeline } from "@/components/Timeline";
+import { Transfers } from "@/components/Transfers";
+import { VerificationReport } from "@/components/VerificationReport";
+import { WeatherStrip } from "@/components/WeatherStrip";
+import { krw } from "@/lib/format";
+import { HowToGo } from "./DestinationDetail";
+
+const GoogleMap = dynamic(() => import("@/components/GoogleMap").then((m) => m.GoogleMap), {
+  loading: () => <div className="h-[420px] animate-pulse rounded-lg bg-line" />,
+});
+
+const TABS = [
+  { v: "timeline", l: "일정" },
+  { v: "access", l: "가는 방법" },
+  { v: "budget", l: "예산" },
+  { v: "lodging", l: "숙소" },
+  { v: "map", l: "지도" },
+  { v: "report", l: "검증 리포트" },
+] as const;
+type Tab = (typeof TABS)[number]["v"];
+
+/** 완성된 일정: 요약 + 탭. dest 는 카탈로그 여행지로 만들었을 때만 있다. */
+export function TripResult({ itinerary: it, dest }: { itinerary: Itinerary; dest: Destination | undefined }) {
+  const [tab, setTab] = useState<Tab>("timeline");
+  const [panel, setPanel] = useState<SourcePanelData | null>(null);
+  const select = (fact: VerifiedFact<unknown>, title: string) => setPanel({ title, fact });
+  const heads = it.query.party.adults + it.query.party.children;
+  const places = it.days.reduce((n, d) => n + d.items.filter((i) => i.kind !== "food").length, 0);
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+          {dest?.title ?? it.query.destinations.map(cityKo).join(" · ")} {it.days.length - 1}박 {it.days.length}일
+        </h2>
+        <p className="mt-1 text-muted">
+          {it.query.start_date} ~ {it.query.end_date}, {heads}명, 방문지 {places}곳
+        </p>
+        <p className="mt-2 text-lg">
+          예상 경비 <b className="tabular-nums">{krw(it.budget.total_krw)}</b>
+          <span className="ml-2 text-sm text-muted">1인 {krw(it.budget.per_person_krw)}</span>
+        </p>
+      </div>
+
+      {it.notes.length > 0 && (
+        <ul className="panel space-y-1 p-4 text-sm text-muted">
+          {it.notes.map((n) => (
+            <li key={n}>{n}</li>
+          ))}
+        </ul>
+      )}
+
+      <nav className="-mx-4 flex gap-1 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0">
+        {TABS.map((t) => (
+          <button
+            key={t.v}
+            type="button"
+            aria-pressed={tab === t.v}
+            onClick={() => setTab(t.v)}
+            className={`min-h-11 shrink-0 border-b-2 px-3 text-sm ${
+              tab === t.v ? "border-brand font-bold text-brand" : "border-transparent text-muted"
+            }`}
+          >
+            {t.l}
+          </button>
+        ))}
+      </nav>
+
+      {tab === "timeline" && (
+        <>
+          <WeatherStrip weather={it.weather} onSelect={select} />
+          <Timeline itinerary={it} onSelect={select} />
+          <HotspotLinks itinerary={it} />
+          <ConceptSummary itinerary={it} />
+        </>
+      )}
+      {tab === "access" && (
+        <>
+          {dest && <HowToGo dest={dest} origin={it.query.origin} startDate={it.query.start_date} />}
+          <Transfers transfers={it.transfers} onSelect={select} />
+          <FlightLinks itinerary={it} />
+        </>
+      )}
+      {tab === "budget" && <BudgetBreakdown budget={it.budget} onSelect={select} />}
+      {tab === "lodging" && <LodgingLinks itinerary={it} />}
+      {tab === "map" && <GoogleMap itinerary={it} />}
+      {tab === "report" && <VerificationReport itinerary={it} onSelect={select} />}
+
+      <SourcePanel data={panel} onClose={() => setPanel(null)} />
+    </div>
+  );
+}

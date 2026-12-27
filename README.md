@@ -36,9 +36,21 @@ API 키가 하나도 없어도 폴백 소스(Open-Meteo / OSM·Overpass / OSRM /
 - **Phase 7**: UI 전체(타임라인·출처패널·지도·예산·날씨·검증리포트).
 - **Phase 8**: E2E(Playwright) + 레이트리밋 + 에러 핸들링 + 배포 설정.
 
+## 여행지 카탈로그
+첫 화면의 여행지, 전통 명소, 요즘 뜨는 곳, 공항에서 시내까지 가는 방법, 항공료 참고가는 `src/catalog/destinations.ts` 에
+출처와 함께 들어 있다. 요금과 유행은 바뀌므로 갱신할 때 `CATALOG_CHECKED_AT` 도 함께 바꾼다.
+"요즘 뜨는 곳"의 기준은 최근 개장·재단장했거나 최근 매체가 추천한 곳이다.
+담은 장소는 자동 추천보다 먼저 일정에 들어간다.
+
+## 항공편 시각 반영
+폼에 첫날 현지 도착 시각과 마지막 날 현지 출발 시각을 넣으면(선택) 두 날의 일정이 그에 맞춰진다.
+항공편 자동 조회는 하지 않는다(키 없이 쓸 수 있는 스케줄 소스 없음). 공항 여유시간은 **가정값**이며
+`src/planner/flight-window.ts` 의 `FLIGHT_BUFFER` 에서 바꾼다: 해외 도착 후 120분·출발 전 180분,
+국내 도착 후 60분·출발 전 120분.
+
 ## 테스트
 ```bash
-pnpm test        # 71개 단위/통합 (검증·에이전트·캐시·최적화·조립·파이프라인·레이트리밋)
+pnpm test        # 145개 단위/통합 (검증·에이전트·캐시·최적화·조립·파이프라인·레이트리밋)
 pnpm test:e2e    # Playwright 3개 (UI 흐름 + API 422/health)
 pnpm typecheck   # tsc --noEmit
 pnpm build       # next build (standalone)

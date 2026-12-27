@@ -1,4 +1,5 @@
 "use client";
+import { cityKo } from "@/catalog";
 import type { Itinerary } from "@/core/types/itinerary";
 import type { LatLng } from "@/lib/format";
 import { bookingSearch, tripComSearch, agodaSearch, googleHotels } from "@/lib/format";
@@ -40,8 +41,8 @@ export function LodgingLinks({ itinerary }: { itinerary: Itinerary }) {
   if (rows.length === 0) return null;
 
   return (
-    <div className="rounded-lg border border-black/10 p-4 dark:border-white/10">
-      <h3 className="font-semibold">🏨 숙박 (동선 근처·리뷰 좋은 순)</h3>
+    <div className="panel p-4">
+      <h3 className="font-semibold">숙박 (동선 근처·리뷰 좋은 순)</h3>
       <p className="mt-1 text-xs opacity-60">
         부킹닷컴은 그날 동선 중심 좌표 + 리뷰 좋은 순으로 정렬됩니다. 예산의 숙박은
         추정치이며, 실제 요금·예약은 아래에서 확인하세요(무료).
@@ -50,7 +51,7 @@ export function LodgingLinks({ itinerary }: { itinerary: Itinerary }) {
         {rows.map((r) => (
           <div key={r.city} className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs opacity-80">
-              {r.city} · {r.checkin} ~ {r.checkout}
+              {cityKo(r.city)} · {r.checkin} ~ {r.checkout}
             </span>
             <div className="flex flex-wrap gap-1.5">
               <Chip

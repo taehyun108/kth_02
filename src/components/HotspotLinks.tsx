@@ -1,4 +1,5 @@
 "use client";
+import { cityKo } from "@/catalog";
 import type { Itinerary } from "@/core/types/itinerary";
 import { naverSearch, instagramTag } from "@/lib/format";
 
@@ -9,15 +10,15 @@ import { naverSearch, instagramTag } from "@/lib/format";
  */
 export function HotspotLinks({ itinerary }: { itinerary: Itinerary }) {
   const cities = itinerary.cities.length
-    ? itinerary.cities.map((c) => c.name)
-    : itinerary.query.destinations;
+    ? itinerary.cities.map((c) => cityKo(c.name))
+    : itinerary.query.destinations.map(cityKo);
   if (cities.length === 0) return null;
 
   return (
-    <div className="rounded-lg border border-pink-200 bg-pink-50/50 p-4 dark:border-pink-900 dark:bg-pink-950/20">
-      <h3 className="font-semibold">🔥 요즘 뜨는 곳 (실시간 핫플·후기)</h3>
+    <div className="panel p-4">
+      <h3 className="font-semibold">더 찾아보기: 실시간 핫플과 후기</h3>
       <p className="mt-1 text-xs opacity-60">
-        일정은 검증된 명소 위주입니다. 최신 트렌드·핫플·맛집은 아래에서 확인하세요.
+        추천 목록에 없는 최신 장소와 맛집은 아래 검색에서 확인하세요.
       </p>
       <div className="mt-3 space-y-2 text-sm">
         {cities.map((city) => (

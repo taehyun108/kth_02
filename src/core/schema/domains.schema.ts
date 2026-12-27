@@ -21,6 +21,7 @@ export const WeatherDaySchema = z.object({
   temp_max_c: z.number(),
   precipitation_probability: z.number().min(0).max(100).optional(),
   kind: z.enum(["forecast", "climatology"]),
+  climatology_years: z.number().int().positive().optional(),
 });
 
 const OpeningHoursSchema = z.array(z.string().nullable());
