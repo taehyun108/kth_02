@@ -13,6 +13,9 @@ export const PLAN = {
   LUNCH_DURATION: 60,
   DINNER_MIN: 18 * 60 + 30, // 18:30
   DINNER_DURATION: 75,
+  LUNCH_LATEST_START: 14 * 60, // 도착일: 이보다 늦게 시작하면 점심 생략
+  DINNER_LATEST_START: 20 * 60 + 30, // 도착일: 이보다 늦게 시작하면 저녁 생략
+  ARRIVAL_DAY_POI_END: 20 * 60, // 도착일: 관광은 20:00 전에 마침(심야 배치 방지)
   MAX_ACTIVITY_MIN: 10 * 60, // 하루 활동 상한 10시간
   TRAVEL_RATIO_CAP: 0.25, // 이동시간 비율 상한 25%
 } as const;
@@ -53,6 +56,16 @@ export function fitsOpeningHours(poi: Poi, weekday: number, startMin: number, en
   return startMin >= openMin && endMin <= closeMin;
 }
 
+/** 그날 관광을 끝내야 하는 시각. 늦게 도착한 날은 심야까지 밀리지 않게 제한한다. */
+function poiEndCap(startMin: number, endCap: number): number {
+  return startMin > PLAN.DAY_START_MIN ? Math.min(endCap, PLAN.ARRIVAL_DAY_POI_END) : endCap;
+}
+
+/** 항공편 시각으로 제한된 하루에 관광지를 한 곳이라도 넣을 수 있는지. */
+export function canHostPoi(startMin: number = PLAN.DAY_START_MIN, endCap: number = 24 * 60): boolean {
+  return startMin + PLAN.POI_DURATION_MIN <= poiEndCap(startMin, endCap);
+}
+
 /**
  * 하루 일정을 조립한다. 휴무/영업시간 밖 POI 는 배치하지 않고 경고로 남긴다
  * (→ 휴무일 방문 배치 0건, §10). 활동 10시간·이동 25% 상한을 검사한다.
@@ -60,15 +73,19 @@ export function fitsOpeningHours(poi: Poi, weekday: number, startMin: number, en
 export function assembleDay(input: DayAssemblyInput): ItineraryDay {
   const warnings: string[] = [];
   const items: ItineraryItem[] = [];
-  let cursor = input.firstDayStartMin ?? PLAN.DAY_START_MIN;
+  const dayStart = input.firstDayStartMin ?? PLAN.DAY_START_MIN;
+  let cursor = dayStart;
   const endCap = input.lastDayEndMin ?? 24 * 60;
+  const poiCap = poiEndCap(dayStart, endCap);
+  const outOfTime: string[] = []; // 항공편 시각 때문에 빠진 관광지
   let activity = 0;
   let travel = 0;
-  let lunchPlaced = false;
-  let dinnerPlaced = false;
+  // 식사 시간이 지나 도착한 날은 그 끼니를 건너뛴다.
+  let lunchPlaced = dayStart > PLAN.LUNCH_LATEST_START;
+  let dinnerPlaced = dayStart > PLAN.DINNER_LATEST_START;
 
-  const placeMeal = (meal: VerifiedFact<Restaurant> | undefined, at: number, dur: number, label: string): void => {
-    if (!meal || !hasSourcedValue(meal)) return;
+  const placeMeal = (meal: VerifiedFact<Restaurant> | undefined, at: number, dur: number): boolean => {
+    if (!meal || !hasSourcedValue(meal) || at + dur > endCap) return false;
     items.push({
       kind: "food",
       name: meal.value.name,
@@ -77,6 +94,7 @@ export function assembleDay(input: DayAssemblyInput): ItineraryDay {
       end: toHHMM(at + dur),
     });
     activity += dur;
+    return true;
   };
 
   for (let i = 0; i < input.pois.length; i++) {
@@ -91,9 +109,9 @@ export function assembleDay(input: DayAssemblyInput): ItineraryDay {
 
     // 식사 시간대 진입 시 식당 삽입
     if (!lunchPlaced && cursor + leg >= PLAN.LUNCH_MIN) {
-      placeMeal(input.lunch, Math.max(cursor + leg, PLAN.LUNCH_MIN), PLAN.LUNCH_DURATION, "점심");
+      const at = Math.max(cursor + leg, PLAN.LUNCH_MIN);
+      if (placeMeal(input.lunch, at, PLAN.LUNCH_DURATION)) cursor = at + PLAN.LUNCH_DURATION;
       lunchPlaced = true;
-      if (input.lunch && hasSourcedValue(input.lunch)) cursor = Math.max(cursor + leg, PLAN.LUNCH_MIN) + PLAN.LUNCH_DURATION;
     }
 
     // 종일 체류형(테마파크)은 긴 블록으로 배치
@@ -101,16 +119,16 @@ export function assembleDay(input: DayAssemblyInput): ItineraryDay {
     const startMin = cursor + leg;
     const endMin = startMin + durationMin;
 
+    if (endMin > poiCap) {
+      outOfTime.push(poi.name);
+      continue; // 종일형이 안 들어가도 뒤의 짧은 일정은 들어갈 수 있다
+    }
     if (!fitsOpeningHours(poi, input.weekday, startMin, endMin)) {
       warnings.push(`휴무/영업시간 밖으로 제외: ${poi.name}`);
       continue; // 휴무일·시간 밖은 배치하지 않음
     }
     if (activity + durationMin > PLAN.MAX_ACTIVITY_MIN && items.some((it) => it.kind === "poi")) {
       warnings.push("하루 활동 10시간 상한 초과 → 이후 일정 다음 날 재배치 권장");
-      break;
-    }
-    if (endMin > endCap) {
-      warnings.push("공항 역산 시각 초과 → 마지막 일정 제외");
       break;
     }
     if (poi.all_day) {
@@ -135,17 +153,21 @@ export function assembleDay(input: DayAssemblyInput): ItineraryDay {
     cursor = endMin;
   }
 
+  if (outOfTime.length > 0) {
+    warnings.push(`시간 부족으로 제외: ${outOfTime.join(", ")}`);
+  }
+
   // 점심을 아직 못 넣었으면(POI 가 적어 식사시간대에 도달 못 한 경우) 배치.
   // 마지막 관광 종료(cursor) 이후로 넣어 POI 와 시간이 겹치지 않게 한다(겹침 버그 수정).
   if (!lunchPlaced) {
-    placeMeal(input.lunch, Math.max(cursor, PLAN.LUNCH_MIN), PLAN.LUNCH_DURATION, "점심");
+    const at = Math.max(cursor, PLAN.LUNCH_MIN);
+    if (placeMeal(input.lunch, at, PLAN.LUNCH_DURATION)) cursor = at + PLAN.LUNCH_DURATION;
     lunchPlaced = true;
-    if (input.lunch && hasSourcedValue(input.lunch)) cursor = Math.max(cursor, PLAN.LUNCH_MIN) + PLAN.LUNCH_DURATION;
   }
 
   // 저녁 삽입
   if (!dinnerPlaced) {
-    placeMeal(input.dinner, Math.max(cursor, PLAN.DINNER_MIN), PLAN.DINNER_DURATION, "저녁");
+    placeMeal(input.dinner, Math.max(cursor, PLAN.DINNER_MIN), PLAN.DINNER_DURATION);
     dinnerPlaced = true;
   }
 

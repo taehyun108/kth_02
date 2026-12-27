@@ -36,9 +36,15 @@ API 키가 하나도 없어도 폴백 소스(Open-Meteo / OSM·Overpass / OSRM /
 - **Phase 7**: UI 전체(타임라인·출처패널·지도·예산·날씨·검증리포트).
 - **Phase 8**: E2E(Playwright) + 레이트리밋 + 에러 핸들링 + 배포 설정.
 
+## 항공편 시각 반영
+폼에 첫날 현지 도착 시각과 마지막 날 현지 출발 시각을 넣으면(선택) 두 날의 일정이 그에 맞춰진다.
+항공편 자동 조회는 하지 않는다(키 없이 쓸 수 있는 스케줄 소스 없음). 공항 여유시간은 **가정값**이며
+`src/planner/flight-window.ts` 의 `FLIGHT_BUFFER` 에서 바꾼다: 해외 도착 후 120분·출발 전 180분,
+국내 도착 후 60분·출발 전 120분.
+
 ## 테스트
 ```bash
-pnpm test        # 71개 단위/통합 (검증·에이전트·캐시·최적화·조립·파이프라인·레이트리밋)
+pnpm test        # 145개 단위/통합 (검증·에이전트·캐시·최적화·조립·파이프라인·레이트리밋)
 pnpm test:e2e    # Playwright 3개 (UI 흐름 + API 422/health)
 pnpm typecheck   # tsc --noEmit
 pnpm build       # next build (standalone)

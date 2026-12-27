@@ -73,6 +73,10 @@ export function Planner({
   const addCity = () => setForm({ ...form, destinations: [...form.destinations, ""] });
   const removeCity = (idx: number) =>
     setForm({ ...form, destinations: form.destinations.filter((_, i) => i !== idx) });
+  const setTime = (key: "arrival_time" | "departure_time", val: string) => {
+    const { [key]: _prev, ...rest } = form;
+    setForm(val ? { ...rest, [key]: val } : rest); // 비우면 미입력으로 되돌린다
+  };
   const toggleStyle = (v: TravelStyle) =>
     setForm({
       ...form,
@@ -101,6 +105,21 @@ export function Planner({
           <Field label="종료일">
             <input type="date" className="input" value={form.end_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} />
           </Field>
+        </div>
+
+        <div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="첫날 현지 도착 시각 (선택)">
+              <input type="time" className="input" value={form.arrival_time ?? ""} onChange={(e) => setTime("arrival_time", e.target.value)} />
+            </Field>
+            <Field label="마지막 날 현지 출발 시각 (선택)">
+              <input type="time" className="input" value={form.departure_time ?? ""} onChange={(e) => setTime("departure_time", e.target.value)} />
+            </Field>
+          </div>
+          <p className="mt-1 text-[11px] opacity-60">
+            항공권의 현지 시각을 넣으면 첫날과 마지막 날 일정이 그에 맞춰집니다. 다음 날 도착하는 편이면
+            출발일을 현지 도착일로 맞춰 주세요.
+          </p>
         </div>
 
         <div>

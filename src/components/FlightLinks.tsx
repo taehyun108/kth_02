@@ -25,7 +25,8 @@ export function FlightLinks({ itinerary }: { itinerary: Itinerary }) {
       <h3 className="font-semibold">✈️ 항공편</h3>
       <p className="mt-1 text-xs opacity-60">
         실시간 시각·가격은 아래에서 확인하세요(무료). 검증 가능한 무료 항공 API 가 없어
-        시각을 임의로 넣지 않습니다.
+        시각을 임의로 넣지 않습니다. 예약한 편의 현지 시각을 위 폼에 입력하면 첫날과 마지막 날
+        일정에 반영됩니다.
       </p>
       <div className="mt-3 space-y-2 text-sm">
         <Row label={`가는 편  ${origin} → ${first}  (${query.start_date})`}>

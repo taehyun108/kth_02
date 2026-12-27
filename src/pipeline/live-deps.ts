@@ -160,7 +160,8 @@ export function liveDeps(): PipelineDeps {
     collectWeather: (ctx, start, end) =>
       weatherAgent({ center: ctx.center, start_date: start, end_date: end }, liveWeatherReaders),
 
-    // 항공: 키(Amadeus) 필요. 키 없으면 agent 가 unverified 반환.
+    // 항공: 키 없이 쓸 수 있는 스케줄 소스가 없어 조회하지 않는다. 도착·출발 시각은
+    // 사용자 입력(TripQuery.arrival_time/departure_time)으로 일정에 반영한다.
     collectFlights: async () => [],
 
     collectLogistics: async (ctx, q) =>
