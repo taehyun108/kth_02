@@ -28,8 +28,10 @@ export interface WeatherDay {
   temp_min_c: number;
   temp_max_c: number;
   precipitation_probability?: number; // 0~100
-  /** 예보(forecast) vs 기후평년값(climatology). */
+  /** 예보(forecast) vs 같은 시기 과거 평균(climatology, 예보 아님). */
   kind: "forecast" | "climatology";
+  /** climatology 일 때 평균에 실제로 쓰인 연도 수. */
+  climatology_years?: number;
 }
 
 // --- poi-agent → pois.json ---
