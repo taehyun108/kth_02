@@ -1,75 +1,75 @@
 import { describe, it, expect } from "vitest";
-import { buildPoiFacts, buildRestaurantFacts, type PoiSeed, type WikiArticle } from "@/agents/poi-build";
-import { hasSourcedValue } from "@/core/types/verified-fact";
+import { attachVoyageFood, buildPoiFacts, buildRestaurantFacts, type PoiSeed } from "@/agents/poi-build";
+import type { VoyageListing } from "@/agents/wikivoyage-parse";
 
-const NOW = Date.parse("2026-08-03T00:00:00Z");
-const osaka = { lat: 34.6873, lng: 135.5259 };
+const ctx = { now: Date.parse("2026-08-03T00:00:00Z"), date: "2027-01-22", currency: "JPY" };
+const tower = { lat: 35.65861, lng: 139.74556 };
+const voyage: VoyageListing = {
+  type: "see",
+  page: "Tokyo/Minato",
+  name: "Tokyo Tower",
+  location: tower,
+  hours: "Daily 09:00-22:00",
+  content: "A bit more modern-looking and 9 m taller.",
+};
 
-describe("buildPoiFacts (라이브 POI 구성)", () => {
-  const seeds: PoiSeed[] = [
-    { name: "Osaka Castle", location: osaka, opening_hours: ["Mo-Su 09:00-17:00"], admission_fee_local: 600 },
-  ];
+describe("buildPoiFacts", () => {
+  const osm: PoiSeed = {
+    name: "東京タワー",
+    name_en: "Tokyo Tower",
+    location: tower,
+    tags: { opening_hours: "Mo-Su 09:00-23:00", fee: "yes", website: "https://www.tokyotower.co.jp/" },
+  };
 
-  it("OSM 단일 출처 → low 이지만 값·출처가 있어 표시 가능(§0)", () => {
-    const facts = buildPoiFacts(seeds, [], [], NOW);
-    expect(facts.length).toBe(1);
-    expect(facts[0]!.confidence).toBe("low");
-    expect(hasSourcedValue(facts[0]!)).toBe(true); // 표시됨
-    expect(facts[0]!.value?.name).toBe("Osaka Castle");
-    expect(facts[0]!.sources[0]!.url).toContain("overpass");
+  it("지도에만 있으면 한 곳에서 확인한 것으로 남긴다", () => {
+    const [f] = buildPoiFacts([osm], ctx);
+    expect(f).toMatchObject({ confidence: "low", verification: { agree_count: 1 } });
+    expect(f!.value!.opening_hours).toEqual(Array(7).fill("09:00-23:00"));
   });
 
-  it("Wikipedia 가 100m 내에서 확인되면 medium 으로 승격", () => {
-    const wiki: WikiArticle[] = [
-      { title: "Osaka Castle", location: { lat: 34.6875, lng: 135.5261 } }, // ~30m
-    ];
-    const facts = buildPoiFacts(seeds, [], wiki, NOW);
-    expect(facts[0]!.confidence).toBe("medium");
-    expect(facts[0]!.verification.agree_count).toBe(2);
+  it("위키백과와 지도에서 같은 장소면 두 곳, 여행 안내는 위키와 같은 재단이라 더 세지 않는다", () => {
+    const [f] = buildPoiFacts(
+      [{ ...osm, origin: "wiki", wikidata: "Q183536", title_ko: "도쿄 타워", osm_location: { lat: 35.65856, lng: 139.74544 }, voyage }],
+      ctx,
+    );
+    expect(f).toMatchObject({ confidence: "medium", verification: { agree_count: 2 } });
+    expect(f!.sources.map((s) => s.name)).toEqual(["위키백과", "OpenStreetMap", "Wikivoyage 여행 안내"]);
+    // 두 출처의 영업시간이 다르면 다른 값도 남긴다
+    expect(f!.value!.details).toMatchObject({
+      hours_source: "OpenStreetMap",
+      hours_other: { source: "Wikivoyage", week: Array(7).fill("09:00-22:00") },
+      price: "유료",
+      website: "https://www.tokyotower.co.jp/",
+    });
   });
 
-  it("멀리 있는 Wikipedia 문서는 승격에 쓰이지 않는다", () => {
-    const wiki: WikiArticle[] = [
-      { title: "Somewhere", location: { lat: 34.70, lng: 135.55 } }, // >1km
-    ];
-    const facts = buildPoiFacts(seeds, [], wiki, NOW);
-    expect(facts[0]!.confidence).toBe("low");
-  });
-
-  it("이름 재조회 버그 없음: 발굴 좌표를 그대로 사용", () => {
-    const jp: PoiSeed[] = [{ name: "通天閣", location: { lat: 34.6525, lng: 135.5063 } }];
-    const facts = buildPoiFacts(jp, [], [], NOW);
-    expect(facts[0]!.value?.location.lat).toBeCloseTo(34.6525, 3);
-  });
-
-  it("위키 출처 POI: 1차 출처가 Wikipedia 로 정직하게 표기", () => {
-    const wikiSeed: PoiSeed[] = [
-      { name: "Famous Temple", location: osaka, notable: true, origin: "wiki" },
-    ];
-    const facts = buildPoiFacts(wikiSeed, [], [], NOW);
-    expect(facts[0]!.sources[0]!.url).toContain("wikipedia");
-    expect(facts[0]!.confidence).toBe("low"); // OSM 확인 없으면 단일 출처
-  });
-
-  it("위키 POI 가 OSM 지점과 근접하면 medium 승격", () => {
-    const wikiSeed: PoiSeed[] = [
-      { name: "Famous Temple", location: osaka, notable: true, origin: "wiki" },
-    ];
-    const osmPoints = [{ lat: osaka.lat + 0.0005, lng: osaka.lng }]; // ~55m
-    const facts = buildPoiFacts(wikiSeed, osmPoints, [], NOW);
-    expect(facts[0]!.confidence).toBe("medium");
-    expect(facts[0]!.verification.agree_count).toBe(2);
+  it("번호가 같아도 위치가 크게 다르면 동의로 세지 않는다", () => {
+    const [f] = buildPoiFacts(
+      [{ ...osm, origin: "wiki", wikidata: "Q183536", title_ko: "도쿄 타워", osm_location: { lat: 35.7, lng: 139.8 } }],
+      ctx,
+    );
+    expect(f!.confidence).toBe("low");
   });
 });
 
-describe("buildRestaurantFacts", () => {
-  it("OSM 식당 → low(표시됨), 가격대 보존", () => {
-    const facts = buildRestaurantFacts(
-      [{ name: "Kushikatsu Daruma", location: osaka, price_level: 2 }],
-      NOW,
+describe("식당", () => {
+  it("여행 안내의 같은 이름·가까운 식당만 짝짓고 두 출처로 센다", () => {
+    const eat = (name: string, lat: number): VoyageListing => ({
+      type: "eat",
+      page: "Tokyo/Chiyoda",
+      name,
+      location: { lat, lng: 139.768 },
+      price: "¥1000 lunch/dinner",
+    });
+    const seeds = attachVoyageFood(
+      [
+        { name: "神田藪蕎麦 (Yabusoba)", name_en: "Kanda Yabu Soba", location: { lat: 35.6965, lng: 139.768 } },
+        { name: "다른 집", location: { lat: 35.6965, lng: 139.768 }, price_level: 2 },
+      ],
+      [eat("Yabu Soba", 35.6964), eat("다른 집", 35.8)],
     );
-    expect(facts[0]!.confidence).toBe("low");
-    expect(hasSourcedValue(facts[0]!)).toBe(true);
-    expect(facts[0]!.value?.price_level).toBe(2);
+    const [soba, other] = buildRestaurantFacts(seeds, ctx);
+    expect(soba).toMatchObject({ confidence: "medium", value: { details: { price: "¥1000 lunch/dinner" } } });
+    expect(other).toMatchObject({ confidence: "low", value: { price_level: 2 } });
   });
 });

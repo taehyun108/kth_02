@@ -76,8 +76,7 @@ export function SourcePanel({
 
       <section className="mb-4">
         <h3 className="mb-2 text-sm font-semibold opacity-70">
-          출처 {fact.sources.length}곳 · 교차동의 {fact.verification.agree_count} · Pass{" "}
-          {fact.verification.passes_completed}/3
+          출처 {fact.sources.length}개, 서로 다른 곳 {fact.verification.agree_count}곳에서 확인
         </h3>
         <ul className="space-y-3">
           {fact.sources.map((s, i) => (
@@ -92,7 +91,7 @@ export function SourcePanel({
                   {s.name}
                 </a>
                 <span className="rounded bg-black/5 px-1.5 py-0.5 text-xs dark:bg-white/10">
-                  tier {s.tier}
+                  {s.tier === 1 ? "공식" : s.tier === 2 ? "공개 자료" : "참고"}
                 </span>
               </div>
               <div className="mt-1 text-xs opacity-60">조회: {isoToLocalTime(s.retrieved_at)}</div>

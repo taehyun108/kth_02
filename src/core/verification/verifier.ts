@@ -120,6 +120,29 @@ export function verify<T>(
   });
 }
 
+/**
+ * 이미 판정한 FACT 에 같은 대상을 확인한 출처를 더한다. 독립 출처일 때만 동의 수가 오르고
+ * 등급을 다시 매긴다. 같은 운영사의 출처는 목록에만 추가한다.
+ */
+export function corroborate<T>(fact: VerifiedFact<T>, added: Source[]): VerifiedFact<T> {
+  if (fact.value === null || added.length === 0) return fact;
+  const sources = dedupSources([...fact.sources, ...added]);
+  const agree = countIndependent(sources);
+  let confidence = judgeConfidence({ agree_count: agree });
+  if (confidence === "high" && sources.every((s) => s.tier === 3)) confidence = "medium";
+  return verified<T>({
+    value: fact.value,
+    confidence,
+    sources,
+    verification: {
+      ...fact.verification,
+      agree_count: agree,
+      passes_completed: Math.min(3, Math.max(fact.verification.passes_completed, agree)) as 1 | 2 | 3,
+      checked_at: new Date().toISOString(),
+    },
+  });
+}
+
 /** 등급 우선 + 동의 최다로 채택 관측 선정. */
 function pickAdopted<T>(ranked: Observation<T>[], cmp: Comparator<T>): Observation<T> {
   const bestTier = ranked[0]!.source.tier;

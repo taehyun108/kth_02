@@ -23,6 +23,8 @@ export interface RoutePlan {
   days: DayRoute[];
   estimated: boolean; // 매트릭스가 추정치인지
   source_name: string;
+  /** 실제 경로로 계산한 장소 사이 이동시간(초). 키는 "출발id|도착id". 추정치는 넣지 않는다. */
+  measured?: Record<string, number>;
 }
 
 /**
@@ -38,6 +40,7 @@ export async function routeAgent(
   const days: DayRoute[] = [];
   let estimated = false;
   let source_name = "";
+  const measured: Record<string, number> = {};
 
   for (let d = 0; d < clusters.length; d++) {
     const ids = clusters[d]!;
@@ -55,6 +58,7 @@ export async function routeAgent(
     estimated = estimated || mat.estimated;
     source_name = mat.source.name;
     const matrix = mat.durations as Matrix;
+    if (!mat.estimated) ids.forEach((a, i) => ids.forEach((b, j) => (measured[`${a}|${b}`] = matrix[i]![j]!)));
     const tsp = optimizeOrder(matrix, 0);
     // 감수성: 시간대 선호로 안정 정렬(오전<주간<저녁). 동일 시간대 내 동선순 유지.
     const rank = (idx: number): number => {
@@ -73,7 +77,7 @@ export async function routeAgent(
     });
   }
 
-  return { days, estimated, source_name };
+  return { days, estimated, source_name, measured };
 }
 
 function byId(places: Place[], id: string): Place {

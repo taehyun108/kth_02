@@ -3,19 +3,17 @@ import {
   conceptBuckets,
   classifyTags,
   notableFromTags,
-  scoreSeed,
-  selectPois,
   inferCategoriesFromTitle,
-  wikiFallbackSeeds,
-  mergeByProximity,
   isDefunctDescription,
   inferAllDay,
   isVisitorAttraction,
-  fameScore,
 } from "@/agents/poi-select";
+import { candidateScore, pickCandidates } from "@/agents/candidates";
 import type { PoiSeed, WikiArticle } from "@/agents/poi-build";
 
 const loc = { lat: 34.7, lng: 135.5 };
+const opts = { center: loc, styles: [] as string[], children: 0, days: 3, limit: 1 };
+const score = (s: PoiSeed) => candidateScore(s, opts);
 const seed = (over: Partial<PoiSeed>): PoiSeed => ({
   name: "x",
   location: loc,
@@ -51,66 +49,12 @@ describe("conceptBuckets", () => {
   });
 });
 
-describe("scoreSeed / selectPois", () => {
-  const pref = conceptBuckets("역사 중심", ["history"]);
-
-  it("유명 + 컨셉일치가 높은 점수", () => {
-    const famous = seed({ name: "유명 성", categories: ["history"], notable: true });
-    const obscure = seed({ name: "하수도 박물관", categories: ["history"], notable: false });
-    expect(scoreSeed(famous, pref, false)).toBeGreaterThan(scoreSeed(obscure, pref, false));
-  });
-
-  it("컨셉과 무관하고 무명이면 제외(score<=0)", () => {
-    const offTopic = seed({ name: "동네 상점", categories: ["shopping"], notable: false });
-    const picked = selectPois([offTopic], [], { concept: "역사 중심", styles: ["history"], limit: 5 });
-    expect(picked.length).toBe(0);
-  });
-
-  it("유명·관련 장소가 상위로 선별되고 limit 로 자른다", () => {
-    const seeds = [
-      seed({ name: "하수도 박물관", categories: ["history"], notable: false }),
-      seed({ name: "유명 성", categories: ["history"], notable: true }),
-      seed({ name: "대형 사찰", categories: ["religious", "history"], notable: true }),
-      seed({ name: "동네 상점", categories: ["shopping"], notable: false }),
-    ];
-    const picked = selectPois(seeds, [], { concept: "역사와 사찰", styles: ["history"], limit: 2 });
-    expect(picked.length).toBe(2);
-    expect(picked.map((p) => p.name)).toContain("유명 성");
-    expect(picked.map((p) => p.name)).toContain("대형 사찰");
-    expect(picked.map((p) => p.name)).not.toContain("동네 상점");
-  });
-});
-
 describe("Wikipedia 기반 POI (클라우드 안정 소스)", () => {
   it("inferCategoriesFromTitle: 제목에서 카테고리 추론", () => {
     expect(inferCategoriesFromTitle("Osaka Castle")).toContain("history");
     expect(inferCategoriesFromTitle("Shitennoji Temple")).toContain("religious");
     expect(inferCategoriesFromTitle("Tsutenkaku Tower")).toContain("view");
     expect(inferCategoriesFromTitle("Tennoji Zoo")).toContain("family");
-  });
-
-  it("wikiFallbackSeeds: 역/학교 등 비관광 문서는 제외, 명소는 notable", () => {
-    const wiki: WikiArticle[] = [
-      { title: "Osaka Castle", location: { lat: 34.6873, lng: 135.5259 } },
-      { title: "Osaka Station", location: { lat: 34.7, lng: 135.5 } }, // 제외
-      { title: "Kyoto University", location: { lat: 35.02, lng: 135.78 } }, // 제외
-    ];
-    const seeds = wikiFallbackSeeds(wiki);
-    expect(seeds.map((s) => s.name)).toEqual(["Osaka Castle"]);
-    expect(seeds[0]!.notable).toBe(true);
-    expect(seeds[0]!.origin).toBe("wiki");
-  });
-
-  it("mergeByProximity: OSM 우선, 근접 중복 위키 제거", () => {
-    const osm: PoiSeed[] = [{ name: "성(OSM)", location: { lat: 34.6873, lng: 135.5259 }, origin: "osm" }];
-    const wikiSeeds: PoiSeed[] = [
-      { name: "성(Wiki)", location: { lat: 34.6874, lng: 135.526 }, origin: "wiki" }, // 근접 중복
-      { name: "먼 명소", location: { lat: 34.70, lng: 135.55 }, origin: "wiki" },
-    ];
-    const merged = mergeByProximity(osm, wikiSeeds);
-    expect(merged.map((m) => m.name)).toEqual(["성(OSM)", "먼 명소"]);
-    expect(merged[0]!.on_osm).toBe(true);
-    expect(merged[1]!.on_osm).toBe(false);
   });
 
   it("isDefunctDescription: 폐관/철거 설명 감지", () => {
@@ -187,9 +131,9 @@ describe("Wikipedia 기반 POI (클라우드 안정 소스)", () => {
       notable: true,
     });
     const shrine = seed({ name: "작은 신사", categories: ["religious"], notable: true });
-    expect(fameScore(usj)).toBeGreaterThan(fameScore(shrine));
+    expect(score(usj)).toBeGreaterThan(score(shrine));
     // 스타일/컨셉을 안 줘도 상위 선별에 포함
-    const picked = selectPois([shrine, usj], [], { styles: [], limit: 1 });
+    const picked = pickCandidates([shrine, usj], opts);
     expect(picked.map((p) => p.name)).toContain("Universal Studios Japan");
   });
 
@@ -198,6 +142,7 @@ describe("Wikipedia 기반 POI (클라우드 안정 소스)", () => {
     const sagrada = seed({
       name: "Sagrada Família",
       name_en: "Sagrada Família",
+      rank_en: 0,
       categories: ["religious", "history"],
       notable: true,
       on_osm: true,
@@ -206,6 +151,7 @@ describe("Wikipedia 기반 POI (클라우드 안정 소스)", () => {
     });
     const parkGuell = seed({
       name: "Park Güell",
+      rank_en: 6,
       categories: ["nature", "art"],
       notable: true,
       on_osm: true,
@@ -220,13 +166,13 @@ describe("Wikipedia 기반 POI (클라우드 안정 소스)", () => {
     });
     const obscure = seed({ name: "작은 지역 성당", categories: ["religious"], notable: true, on_osm: false });
 
-    // 최종 표시 순서는 fameScore(collectPois 재정렬) — 사그라다가 1순위
-    const ranked = [obscure, museum, parkGuell, sagrada].sort((a, b) => fameScore(b) - fameScore(a));
+    // 최종 표시 순서는 점수순 — 사그라다가 1순위
+    const ranked = [obscure, museum, parkGuell, sagrada].sort((a, b) => score(b) - score(a));
     expect(ranked[0]!.name).toBe("Sagrada Família");
-    expect(fameScore(sagrada)).toBeGreaterThan(fameScore(parkGuell));
+    expect(score(sagrada)).toBeGreaterThan(score(parkGuell));
 
     // 후보 선별(컨셉/스타일 미지정)에도 반드시 포함(무명은 뒤로)
-    const picked = selectPois([obscure, museum, parkGuell, sagrada], [], { styles: [], limit: 3 });
+    const picked = pickCandidates([obscure, museum, parkGuell, sagrada], { ...opts, limit: 3 });
     expect(picked.map((p) => p.name)).toContain("Sagrada Família");
     expect(picked.map((p) => p.name)).not.toContain("작은 지역 성당");
   });
@@ -266,13 +212,13 @@ describe("Wikipedia 기반 POI (클라우드 안정 소스)", () => {
       on_osm: true,
       description: "The Palace of the Counts of Penafiel is a palace in Lisbon.",
     });
-    const ranked = [madalena, penafiel, belem, jeronimos].sort((a, b) => fameScore(b) - fameScore(a));
+    const ranked = [madalena, penafiel, belem, jeronimos].sort((a, b) => score(b) - score(a));
     expect(ranked.slice(0, 2).map((r) => r.name)).toEqual(
       expect.arrayContaining(["Belém Tower", "Jerónimos Monastery"]),
     );
   });
 
-  it("fameScore: 유명 명소(긴 설명·OSM·유명키워드)가 무명보다 상위", () => {
+  it("점수: 유명 명소(긴 설명·OSM·유명키워드)가 무명보다 상위", () => {
     const famous = {
       name: "Osaka Castle",
       location: loc,
@@ -289,13 +235,6 @@ describe("Wikipedia 기반 POI (클라우드 안정 소스)", () => {
       categories: ["religious"],
       description: "A shrine in Osaka.",
     };
-    expect(fameScore(famous)).toBeGreaterThan(fameScore(obscure));
-  });
-
-  it("scoreSeed: OSM 존재(구글검색 가능)를 강하게 우대", () => {
-    const pref = conceptBuckets(undefined, ["history"]);
-    const onOsm = { name: "a", location: loc, categories: ["history"], notable: true, on_osm: true };
-    const noOsm = { name: "b", location: loc, categories: ["history"], notable: true, on_osm: false };
-    expect(scoreSeed(onOsm, pref, false)).toBeGreaterThan(scoreSeed(noOsm, pref, false));
+    expect(score(famous)).toBeGreaterThan(score(obscure));
   });
 });

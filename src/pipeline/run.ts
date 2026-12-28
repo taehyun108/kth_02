@@ -15,7 +15,8 @@ import type { Place } from "@/planner/cluster";
 import type { GeoPoint } from "@/core/types/domains";
 import { hasSourcedValue } from "@/core/types/verified-fact";
 import { haversineMeters } from "@/lib/geo";
-import { assembleDay, canHostPoi, summarize, type DayAssemblyInput } from "@/planner/assemble";
+import { assembleDay, canHostPoi, isEvening, summarize } from "@/planner/assemble";
+import { estimateLeg, type LegFn } from "@/planner/leg";
 import { flightWindow } from "@/planner/flight-window";
 import { estimateBudget } from "@/planner/budget";
 import { planTransfers, type CityNode } from "@/agents/transfer-agent";
@@ -27,10 +28,15 @@ import { mergePicks, pickedSpots, spotFact } from "@/catalog";
  * 반환한다. planner(assemble)/budget 은 여기서 걸러진 '검증 통과' 데이터만 본다(§2).
  * resolveContext 는 도시명 단위로 호출된다(다중 도시).
  */
+export type PlaceFact = VerifiedFact<Poi> | VerifiedFact<Restaurant>;
+
 export interface PipelineDeps {
   resolveContext: (city: string, q: TripQuery) => Promise<GeoContext>;
   collectPois: (ctx: GeoContext, q: TripQuery) => Promise<VerifiedFact<Poi>[]>;
-  collectFood: (ctx: GeoContext, q: TripQuery) => Promise<VerifiedFact<Restaurant>[]>;
+  /** near: 갈 곳들의 좌표. 그 주변 식당을 찾는다. */
+  collectFood: (ctx: GeoContext, q: TripQuery, near: GeoPoint[]) => Promise<VerifiedFact<Restaurant>[]>;
+  /** 일정에 들어간 곳을 공식 사이트로 한 번 더 확인한다. 받은 순서대로 돌려준다. */
+  confirmPlaces?: (facts: PlaceFact[]) => Promise<PlaceFact[]>;
   collectHotels: (ctx: GeoContext, q: TripQuery) => Promise<VerifiedFact<Hotel>[]>;
   collectCurrency: (ctx: GeoContext) => Promise<VerifiedFact<CurrencyInfo>>;
   collectWeather: (ctx: GeoContext, startDate: string, endDate: string) => Promise<VerifiedFact<WeatherDay>[]>;
@@ -60,13 +66,24 @@ export async function runPipeline(query: TripQuery, deps: PipelineDeps): Promise
   const startIndex: number[] = [];
   alloc.reduce((acc, n, i) => ((startIndex[i] = acc), acc + n), 0);
 
-  // 도시별 병렬 처리
+  // 단계별 시간 상한의 합이 서버 제한(52초)을 넘지 않게 한다:
+  // 좌표 8 → 관광지 20 → 식당 10 → 동선 5 → 공식 사이트 확인 7. 나머지는 그동안 함께 조회한다.
+  const ctxs = await Promise.all(cityNames.map((city) => safe(() => deps.resolveContext(city, query), null, 8_000)));
+  const first = ctxs.find((c) => c !== null);
+  // 국가 단위 정보(통화/입국정보) + 출발지 항공: 한 번만
+  const national = first
+    ? Promise.all([
+        safe(() => deps.collectCurrency(first), null, 12_000),
+        safe(() => deps.collectLogistics(first, query), null, 12_000),
+        safe(() => deps.collectFlights(first, query), [] as VerifiedFact<FlightOption>[], 12_000),
+      ])
+    : null;
   const bundles = await Promise.all(
-    cityNames.map((city, ci) => buildCity(query, deps, city, startIndex[ci]!, alloc[ci]!, primaryMode)),
+    cityNames.map((city, ci) => buildCity(query, deps, city, ctxs[ci]!, startIndex[ci]!, alloc[ci]!, primaryMode)),
   );
 
   const resolved = bundles.filter((b) => b.ctx !== null);
-  if (resolved.length === 0) {
+  if (resolved.length === 0 || !national) {
     return emptyItinerary(
       query,
       nDays,
@@ -77,14 +94,12 @@ export async function runPipeline(query: TripQuery, deps: PipelineDeps): Promise
 
   const firstCtx = resolved[0]!.ctx!;
 
-  // 국가 단위 정보(통화/입국정보) + 출발지 항공: 한 번만
-  const [currency, logistics, flights] = await Promise.all([
-    safe(() => deps.collectCurrency(firstCtx), null, 12_000),
-    safe(() => deps.collectLogistics(firstCtx, query), null, 12_000),
-    safe(() => deps.collectFlights(firstCtx, query), [] as VerifiedFact<FlightOption>[], 12_000),
-  ]);
+  const [currency, logistics, flights] = await national;
 
-  const days = bundles.flatMap((b) => b.days);
+  const days = await confirmDays(bundles.flatMap((b) => b.days), deps);
+  const placedPlaces = days.flatMap((d) => d.items);
+  const placedPois = placedPlaces.flatMap((i) => (i.kind === "poi" ? [i.place as VerifiedFact<Poi>] : []));
+  const placedFood = placedPlaces.flatMap((i) => (i.kind === "food" ? [i.place as VerifiedFact<Restaurant>] : []));
   const allPois = bundles.flatMap((b) => b.pois);
   const allFood = bundles.flatMap((b) => b.food);
   const weather = bundles.flatMap((b) => b.weather);
@@ -100,6 +115,8 @@ export async function runPipeline(query: TripQuery, deps: PipelineDeps): Promise
   notes.push(`수집 결과: 관광지 ${poiCount}곳 · 식당 ${foodCount}곳 (도시 ${resolved.length}개)`);
   if (poiCount === 0) {
     notes.push("관광지 출처(Overpass/Wikipedia)를 조회하지 못했습니다. 네트워크/외부 API 상태를 확인하세요.");
+  } else if (foodCount === 0 && !allPois.some((p) => p.sources.some((s) => s.name === "OpenStreetMap"))) {
+    notes.push("지도 서버(OpenStreetMap)가 응답하지 않아 영업시간과 식당을 채우지 못했습니다. 잠시 뒤 다시 만들면 채워질 수 있습니다.");
   }
   for (const b of bundles) {
     if (b.ctx === null) notes.push(`'${b.city}' 컨텍스트 조회 실패로 해당 도시 일정을 비웠습니다.`);
@@ -121,8 +138,9 @@ export async function runPipeline(query: TripQuery, deps: PipelineDeps): Promise
   const domestic = firstCtx.country_code === "KR";
   const baseBudgetInput = {
     currency,
-    pois: allPois.filter(hasSourcedValue),
-    food: allFood.filter(hasSourcedValue),
+    // 입장료·식비는 실제로 일정에 들어간 곳만 센다.
+    pois: placedPois,
+    food: placedFood,
     transfers,
     flights,
     days: nDays,
@@ -138,9 +156,10 @@ export async function runPipeline(query: TripQuery, deps: PipelineDeps): Promise
     budget = estimateBudget({ ...baseBudgetInput, tier: "budget" });
   }
 
+  // 검증 비율은 화면에 보이는 정보로만 센다.
   const allFacts: VerifiedFact<unknown>[] = [
-    ...allPois,
-    ...allFood,
+    ...placedPois,
+    ...placedFood,
     ...weather,
     ...flights,
     ...(currency ? [currency] : []),
@@ -164,25 +183,40 @@ export async function runPipeline(query: TripQuery, deps: PipelineDeps): Promise
   };
 }
 
+/** 일정에 들어간 장소들을 공식 사이트로 확인해 등급을 다시 매긴 일정을 만든다. */
+async function confirmDays(days: ItineraryDay[], deps: PipelineDeps): Promise<ItineraryDay[]> {
+  const facts = days.flatMap((d) => d.items.map((i) => i.place));
+  if (!deps.confirmPlaces || facts.length === 0) return days;
+  const checked = await safe(() => deps.confirmPlaces!(facts), facts, 7_000);
+  const next = new Map<PlaceFact, PlaceFact>(facts.map((f, i) => [f, checked[i] ?? f] as const));
+  return days.map((d) => ({ ...d, items: d.items.map((i) => ({ ...i, place: next.get(i.place)! })) }));
+}
+
 /** 한 도시의 일정/데이터를 조립한다. 컨텍스트 실패 시 빈 날짜 블록을 돌려준다. */
 async function buildCity(
   query: TripQuery,
   deps: PipelineDeps,
   city: string,
+  ctx: GeoContext | null,
   startDayIndex: number,
   block: number,
   primaryMode: TripQuery["transport"][number],
 ): Promise<CityBundle> {
   const dates = Array.from({ length: block }, (_, i) => addDays(query.start_date, startDayIndex + i));
 
-  const ctx = await safe(() => deps.resolveContext(city, query), null, 8_000);
   if (!ctx) {
     return { city, ctx: null, pois: [], food: [], hotels: [], weather: [], days: dates.map((d) => emptyDay(d, city)) };
   }
 
-  const [discovered, food, hotels, weather] = await Promise.all([
-    safe(() => deps.collectPois(ctx, query), [] as VerifiedFact<Poi>[], 26_000), // 관광지 수집 우선(넉넉히)
-    safe(() => deps.collectFood(ctx, query), [] as VerifiedFact<Restaurant>[], 16_000),
+  const picks = pickedSpots(query.spots, city).map(spotFact);
+  const [[pois, food], hotels, weather] = await Promise.all([
+    (async () => {
+      const discovered = await safe(() => deps.collectPois(ctx, query), [] as VerifiedFact<Poi>[], 20_000);
+      // 사용자가 담은 장소를 먼저 넣고, 남는 자리를 자동 추천으로 채운다.
+      const merged = mergePicks(picks, discovered);
+      const near = merged.filter(hasSourcedValue).map((f) => f.value.location);
+      return [merged, await safe(() => deps.collectFood(ctx, query, near), [] as VerifiedFact<Restaurant>[], 10_000)] as const;
+    })(),
     safe(() => deps.collectHotels(ctx, query), [] as VerifiedFact<Hotel>[], 14_000),
     safe(
       () => deps.collectWeather(ctx, dates[0]!, dates[dates.length - 1]!),
@@ -191,17 +225,6 @@ async function buildCity(
     ),
   ]);
 
-  // 사용자가 담은 장소를 먼저 넣고, 남는 자리를 자동 추천으로 채운다.
-  const pois = mergePicks(pickedSpots(query.spots, city).map(spotFact), discovered, block);
-  const renderablePois = pois.filter(hasSourcedValue);
-  const renderableFood = food.filter(hasSourcedValue);
-  const places: Place[] = renderablePois.map((f, i) => ({
-    id: `${city}-poi-${i}`,
-    location: f.value.location,
-    ...(f.value.time_pref ? { time_pref: f.value.time_pref } : {}),
-  }));
-  // 라우팅(이동시간 매트릭스)은 외부 API(OSRM) 의존 → 느리거나 실패해도 일정이 비지
-  // 않도록 상한(12s) + 네트워크 불필요 폴백(순차 균등 배정)을 둔다.
   // 사용자가 입력한 항공편 시각 → 여행 첫날/마지막 날의 가능 시간
   const windows = dates.map((date) =>
     flightWindow(
@@ -214,87 +237,138 @@ async function buildCity(
   );
   // 관광할 시간이 없는 날(심야 도착·이른 출국)에는 관광지를 배정하지 않고 나머지 날로 모은다.
   const poiDays = windows.flatMap((w, i) => (canHostPoi(w.firstDayStartMin, w.lastDayEndMin) ? [i] : []));
-  const route: RoutePlan = places.length > 0 && poiDays.length > 0
-    ? await safe(
-        () => deps.buildRoute(places, poiDays.length, primaryMode),
-        fallbackRoute(places, poiDays.length),
-        12_000,
-      )
-    : { days: [], estimated: true, source_name: "" };
-  const poiById = new Map(places.map((p, i) => [p.id, renderablePois[i]!] as const));
-  // 식당 풀(품질 순위 보존) — 각 날의 관광 동선 근처의 상위 맛집을 배정한다.
-  const foodPool: { fact: VerifiedFact<Restaurant>; rank: number }[] = renderableFood.map((f, i) => ({ fact: f, rank: i }));
 
-  const days: ItineraryDay[] = dates.map((date, localIdx) => {
-    const weekday = new Date(date + "T00:00:00Z").getUTCDay();
-    const dayRoute = route.days[poiDays.indexOf(localIdx)];
-    const window = windows[localIdx]!;
-    const orderedPois = (dayRoute?.ordered_place_ids ?? []).map((id) => poiById.get(id)!).filter(Boolean);
-    const legMinutes = (dayRoute?.leg_seconds ?? orderedPois.map(() => 0)).map((s) => Math.round(s / 60));
-    // 그날 방문지 중심 → 근처의 (품질+근접) 상위 식당 2곳(점심·저녁) 배정
-    const dayCenter = poiCentroid(orderedPois) ?? ctx.center;
-    const meals = pickNearbyFood(foodPool, dayCenter, 2);
-    const input: DayAssemblyInput = {
-      date,
-      weekday,
+  // 낮에 갈 곳은 하루 5곳까지 날짜별로 묶고, 남는 곳은 빈 시간을 채울 후보로 둔다.
+  // 야경 명소는 하루 한 곳씩 저녁으로 뺀다.
+  const usable = pois.filter(hasSourcedValue);
+  const nights = usable.filter((f) => isEvening(f.value)).slice(0, poiDays.length);
+  const daytime = usable.filter((f) => !nights.includes(f));
+  const planned = daytime.slice(0, Math.max(poiDays.length * DAY_POIS, picks.length));
+  const places: Place[] = planned.map((f, i) => ({
+    id: `${city}-poi-${i}`,
+    location: f.value.location,
+    ...(f.value.time_pref ? { time_pref: f.value.time_pref } : {}),
+  }));
+  // 라우팅은 외부 API(차량 OSRM)에 기댈 수 있으므로 상한과 네트워크가 필요 없는 대안을 둔다.
+  const route: RoutePlan =
+    places.length > 0 && poiDays.length > 0
+      ? await safe(
+          () => deps.buildRoute(places, poiDays.length, primaryMode),
+          fallbackRoute(places, poiDays.length),
+          5_000,
+        )
+      : { days: [], estimated: true, source_name: "" };
+  const leg = legFrom(route, places, primaryMode);
+
+  const factById = new Map(places.map((p, i) => [p.id, planned[i]!] as const));
+  const groups = dates.map((_, i) =>
+    (route.days[poiDays.indexOf(i)]?.ordered_place_ids ?? []).flatMap((id) => factById.get(id) ?? []),
+  );
+  const nightOf = assignNights(nights, groups, poiDays);
+
+  const spares = daytime.slice(planned.length);
+  const usedFood = new Set<unknown>();
+  const build = (i: number, dayPois: VerifiedFact<Poi>[], extra: VerifiedFact<Poi>[], keepFood: Set<unknown>) => {
+    const w = windows[i]!;
+    const evening = nightOf.get(i);
+    return assembleDay({
+      date: dates[i]!,
+      weekday: new Date(dates[i]! + "T00:00:00Z").getUTCDay(),
       city,
-      pois: orderedPois,
-      legMinutes,
-      legMode: primaryMode,
-      legEstimated: route.estimated,
-      legSource: route.source_name || "n/a",
-      ...(meals[0] ? { lunch: meals[0] } : {}),
-      ...(meals[1] ? { dinner: meals[1] } : {}),
-      ...(window.firstDayStartMin !== undefined ? { firstDayStartMin: window.firstDayStartMin } : {}),
-      ...(window.lastDayEndMin !== undefined ? { lastDayEndMin: window.lastDayEndMin } : {}),
-    };
-    const day = assembleDay(input);
-    // 항공편 때문에 못 쓴 식당은 풀에 되돌려 다른 날에 쓸 수 있게 한다.
-    for (const fact of meals) {
-      if (!day.items.some((it) => it.place === fact)) {
-        foodPool.push({ fact, rank: renderableFood.findIndex((f) => f === fact) });
-      }
-    }
-    const noTime = poiDays.includes(localIdx) ? [] : ["관광할 시간이 없어 관광지를 배정하지 않았습니다."];
-    return { ...day, warnings: [...window.notes, ...noTime, ...day.warnings] };
+      pois: dayPois,
+      ...(evening ? { evening } : {}),
+      spares: extra,
+      foods: food.filter((f) => !keepFood.has(f)),
+      leg,
+      ...(w.firstDayStartMin !== undefined ? { firstDayStartMin: w.firstDayStartMin } : {}),
+      ...(w.lastDayEndMin !== undefined ? { lastDayEndMin: w.lastDayEndMin } : {}),
+    });
+  };
+  const placedIn = (d: ItineraryDay) => new Set<unknown>(d.items.map((it) => it.place));
+
+  const days: ItineraryDay[] = [];
+  dates.forEach((_, i) => {
+    // 다른 날에 배정된 곳은 건드리지 않고, 앞날에서 못 넣은 곳과 예비 후보로만 빈 시간을 채운다.
+    const day = build(i, groups[i]!, poiDays.includes(i) ? spares : [], usedFood);
+    const placed = placedIn(day);
+    placed.forEach((p) => usedFood.add(p));
+    for (let k = spares.length - 1; k >= 0; k--) if (placed.has(spares[k]!)) spares.splice(k, 1);
+    spares.unshift(...groups[i]!.filter((f) => !placed.has(f)));
+    days.push(day);
   });
 
-  return { city, ctx, pois, food, hotels, weather, days };
+  // 담은 곳이 휴무일 등으로 빠졌으면 다른 날에 넣어 본다. 그날 담은 다른 곳이 밀려나면 하지 않는다.
+  const picked = (f: VerifiedFact<Poi>) => f.value?.pick !== undefined;
+  for (const miss of groups.flat().filter((f) => picked(f) && !days.some((d) => placedIn(d).has(f)))) {
+    for (const i of poiDays) {
+      const before = days[i]!;
+      const now = [...placedIn(before)];
+      const pois = usable.filter((f) => now.includes(f));
+      const others = new Set(days.flatMap((d, k) => (k === i ? [] : [...placedIn(d)])));
+      const after = build(i, [miss, ...pois], [], others);
+      const got = placedIn(after);
+      if (got.has(miss) && pois.filter(picked).every((f) => got.has(f))) {
+        days[i] = after;
+        break;
+      }
+    }
+  }
+
+  return {
+    city,
+    ctx,
+    pois,
+    food,
+    hotels,
+    weather,
+    days: days.map((day, i) => ({
+      ...day,
+      warnings: [
+        ...windows[i]!.notes,
+        ...(poiDays.includes(i) ? [] : ["관광할 시간이 없어 관광지를 배정하지 않았습니다."]),
+        ...day.warnings,
+      ],
+    })),
+  };
+}
+
+const DAY_POIS = 5;
+
+/** 야경 명소를 동선이 가장 가까운 날에 하루 한 곳씩 나눈다. */
+function assignNights(
+  nights: VerifiedFact<Poi>[],
+  groups: VerifiedFact<Poi>[][],
+  days: number[],
+): Map<number, VerifiedFact<Poi>> {
+  const out = new Map<number, VerifiedFact<Poi>>();
+  for (const n of nights) {
+    const free = days.filter((d) => !out.has(d));
+    const far = (d: number) => {
+      const c = poiCentroid(groups[d]!);
+      return c && n.value ? haversineMeters(c, n.value.location) : Number.MAX_SAFE_INTEGER;
+    };
+    const best = free.sort((a, b) => far(a) - far(b))[0];
+    if (best !== undefined) out.set(best, n);
+  }
+  return out;
+}
+
+/** 실제 경로로 계산한 값이 있으면 그것을, 없으면 거리 추정을 쓴다. */
+function legFrom(route: RoutePlan, places: Place[], mode: TripQuery["transport"][number]): LegFn {
+  const idAt = new Map(places.map((p) => [p.location, p.id] as const));
+  return (from, to) => {
+    const guess = estimateLeg(from, to, mode);
+    const sec = guess.mode === "car" ? route.measured?.[`${idAt.get(from)}|${idAt.get(to)}`] : undefined;
+    return sec === undefined
+      ? guess
+      : { minutes: Math.max(1, Math.round(sec / 60)), mode: "car", estimated: false, source_name: route.source_name };
+  };
 }
 
 /** 그날 방문지들의 중심 좌표. 방문지가 없으면 null. */
 function poiCentroid(pois: VerifiedFact<Poi>[]): GeoPoint | null {
   const pts = pois.filter(hasSourcedValue).map((p) => p.value.location);
   return pts.length > 0 ? centroidOf(pts) : null;
-}
-
-/**
- * 식당 풀에서 '동선 근처 + 품질 상위' n곳을 골라 반환하고 풀에서 제거한다.
- * 점수 = 중심까지 거리(km) + 품질순위 가중(0.12) — 낮을수록 우선.
- * → 그날 관광지 근처의 제대로 된 맛집이 배정된다(같은 식당 중복 방지).
- */
-function pickNearbyFood(
-  pool: { fact: VerifiedFact<Restaurant>; rank: number }[],
-  center: GeoPoint,
-  n: number,
-): VerifiedFact<Restaurant>[] {
-  const picked: VerifiedFact<Restaurant>[] = [];
-  for (let k = 0; k < n && pool.length > 0; k++) {
-    let bestIdx = 0;
-    let bestCost = Infinity;
-    for (let i = 0; i < pool.length; i++) {
-      const loc = pool[i]!.fact.value?.location;
-      if (!loc) continue;
-      const km = haversineMeters(loc, center) / 1000;
-      const cost = km + pool[i]!.rank * 0.12;
-      if (cost < bestCost) {
-        bestCost = cost;
-        bestIdx = i;
-      }
-    }
-    picked.push(pool.splice(bestIdx, 1)[0]!.fact);
-  }
-  return picked;
 }
 
 /**

@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const { fetchJson } = vi.hoisted(() => ({ fetchJson: vi.fn() }));
 vi.mock("@/lib/http", () => ({ fetchJson, nowISO: () => "t" }));
 
-import { wikiDescriptions } from "@/agents/fetchers/wiki-desc";
+import { tidyExtract, wikiDescriptions } from "@/agents/fetchers/wiki-desc";
 
 beforeEach(() => fetchJson.mockReset());
 
@@ -88,5 +88,15 @@ describe("wikiDescriptions 한국어 우선", () => {
 
     const map = await wikiDescriptions(["Tiny Local Park"]);
     expect(map.get("Tiny Local Park")?.extract).toBe("A small local park.");
+  });
+});
+
+describe("tidyExtract", () => {
+  it("겹친 원어 표기 괄호는 빼고 뜻 있는 괄호는 남긴다", () => {
+    expect(tidyExtract("도쿄 스카이트리(일본어: 東 (とう)京 (きょう)スカイツリー 도쿄스카이쓰리[*])는 전파탑이다.")).toBe(
+      "도쿄 스카이트리는 전파탑이다.",
+    );
+    expect(tidyExtract("메이지 신궁(일본어: 明 (めい)治 (じ)神 (じん)宮 (ぐう) 메이지진구[*])는 신사다.")).toBe("메이지 신궁은 신사다.");
+    expect(tidyExtract("1872년(메이지 3년)에 설립되었다.")).toBe("1872년(메이지 3년)에 설립되었다.");
   });
 });
