@@ -27,11 +27,17 @@ export function isIndependentDomain(a: Source, b: Source): boolean {
   return registrableHost(a.url) !== registrableHost(b.url);
 }
 
+/** 같은 재단이 운영하고 서로 자료를 옮겨 쓰는 곳들은 한 출처로 센다. */
+const SAME_OPERATOR = /(^|\.)(wikipedia|wikidata|wikivoyage|wikimedia)\.org$/;
+
 function registrableHost(url: string): string {
   try {
     const host = new URL(url).hostname.toLowerCase();
+    if (SAME_OPERATOR.test(host)) return "wikimedia";
     const parts = host.split(".");
-    return parts.slice(-2).join(".");
+    // tokyotower.co.jp 처럼 국가 도메인 앞에 분류가 붙으면 세 마디까지 본다
+    const n = /^(co|or|ne|go|ac|com|org|net|gov|edu)$/.test(parts.at(-2) ?? "") && parts.at(-1)!.length === 2 ? 3 : 2;
+    return parts.slice(-n).join(".");
   } catch {
     return url;
   }

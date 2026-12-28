@@ -1,6 +1,8 @@
 import type { Poi } from "@/core/types/domains";
 import type { VerifiedFact } from "@/core/types/verified-fact";
-import { verified } from "@/core/factory/make-fact";
+import { mapFact, verified } from "@/core/factory/make-fact";
+import { corroborate } from "@/core/verification/verifier";
+import { sameName } from "@/lib/place-name";
 import { haversineMeters } from "@/lib/geo";
 import { hasSourcedValue } from "@/core/types/verified-fact";
 import { googleMapsPlaceAt } from "@/lib/format";
@@ -15,8 +17,8 @@ const PLACE_BY_CITY = new Map(PLACES.map((p) => [p.city, p] as const));
 
 const SPOTS = new Map(DESTINATIONS.flatMap((d) => d.spots).map((s) => [s.id, s] as const));
 
-/** 같은 장소로 볼 거리. 큰 유적·공원은 출처마다 대표 좌표가 달라 넉넉히 잡는다. */
-const SAME_PLACE_M = 250;
+/** 이름이 같을 때 같은 장소로 볼 거리. 큰 유적·공원은 출처마다 대표 좌표가 다르다. */
+const SAME_NAME_M = 500;
 
 export function findDestination(id: string): Destination | undefined {
   return DESTINATIONS.find((d) => d.id === id);
@@ -113,6 +115,8 @@ export function spotFact(s: Spot): VerifiedFact<Poi> {
       location: s.location,
       description: s.summary,
       pick: s.kind,
+      details: {},
+      ...(s.tip ? { tip: s.tip } : {}),
       ...(s.time_pref ? { time_pref: s.time_pref } : {}),
       ...(s.not_before ? { not_before: s.not_before } : {}),
       ...(s.closed_days ? { closed_days: s.closed_days } : {}),
@@ -127,20 +131,34 @@ export function spotFact(s: Spot): VerifiedFact<Poi> {
 }
 
 /**
- * 사용자가 담은 장소를 앞에 두고, 자동 추천 장소로 하루 perDay 곳까지 채운다.
- * 담은 장소와 같은 곳으로 보이는 추천은 뺀다.
+ * 사용자가 담은 장소를 앞에 두고 자동 추천을 뒤에 붙인다. 추천 중 담은 곳과 같은 곳(이름이 같고
+ * 가까움)은 따로 넣지 않고, 거기서 확인한 영업시간·요금·출처를 담은 곳에 합친다.
  */
-export function mergePicks(
-  picks: VerifiedFact<Poi>[],
-  discovered: VerifiedFact<Poi>[],
-  days: number,
-  perDay = 4,
-): VerifiedFact<Poi>[] {
-  if (picks.length === 0) return discovered;
-  const fresh = discovered.filter(
-    (d) =>
-      hasSourcedValue(d) &&
-      !picks.some((p) => hasSourcedValue(p) && haversineMeters(p.value.location, d.value.location) < SAME_PLACE_M),
-  );
-  return [...picks, ...fresh.slice(0, Math.max(0, days * perDay - picks.length))];
+export function mergePicks(picks: VerifiedFact<Poi>[], discovered: VerifiedFact<Poi>[]): VerifiedFact<Poi>[] {
+  const rest = new Set(discovered);
+  const merged = picks.map((p) => {
+    if (!hasSourcedValue(p)) return p;
+    const pv = p.value;
+    const twins = [...rest].filter(hasSourcedValue).filter((d) => samePlace(pv, d.value));
+    const twin = twins.find((d) => sameName(namesOf(pv), namesOf(d.value)));
+    twins.forEach((t) => rest.delete(t));
+    if (!twin) return p;
+    const t = twin.value;
+    const value: Poi = {
+      ...t,
+      ...pv,
+      ...(t.name_en ? { name_en: t.name_en } : {}),
+      ...(t.description ? { description: `${pv.description}. ${t.description}` } : {}),
+      ...(t.details ? { details: t.details } : {}),
+    };
+    return corroborate(mapFact(p, () => value), twin.sources);
+  });
+  return [...merged, ...rest];
+}
+
+const namesOf = (p: Poi) => [p.name, p.name_en, p.name_ko];
+
+function samePlace(a: Poi, b: Poi): boolean {
+  const m = haversineMeters(a.location, b.location);
+  return m < 60 || (m < SAME_NAME_M && sameName(namesOf(a), namesOf(b)));
 }

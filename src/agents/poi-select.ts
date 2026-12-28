@@ -1,7 +1,4 @@
-import type { GeoPoint } from "@/core/types/domains";
-import type { PoiSeed, WikiArticle } from "./poi-build";
-import { haversineMeters } from "@/lib/geo";
-import { TOLERANCE } from "@/core/verification/tolerance";
+import type { PoiSeed } from "./poi-build";
 
 /**
  * 여행 컨셉·스타일에 맞춰 POI 를 점수화·선별하는 순수 로직.
@@ -41,7 +38,6 @@ export function conceptThemes(concept: string | undefined, styles: string[]): st
 export function timePrefFromCategories(cats: string[] | undefined): "morning" | "day" | "evening" {
   const c = cats ?? [];
   if (c.includes("view")) return "evening"; // 타워·전망대는 야경이 백미
-  if (c.includes("shopping")) return "morning"; // 시장은 오전이 활기
   return "day";
 }
 
@@ -66,7 +62,6 @@ export function classifyTags(tags: Record<string, string>): Bucket[] {
   if (l === "park" || l === "garden" || l === "nature_reserve") b.add("nature");
   if (a === "place_of_worship") b.add("religious");
   if (tags["shop"] === "mall" || t === "marketplace" || a === "marketplace") b.add("shopping");
-  if (b.size === 0 && t === "attraction") b.add("view"); // 일반 명소
   return [...b];
 }
 
@@ -113,49 +108,6 @@ export function conceptBuckets(concept: string | undefined, styles: string[]): S
   return s;
 }
 
-export interface SelectOpts {
-  concept?: string;
-  styles: string[];
-  limit: number;
-}
-
-/** POI 점수 = 유명도 + 컨셉 카테고리 일치 + 정보 충실도. */
-export function scoreSeed(seed: PoiSeed, pref: Set<Bucket>, wikiNear: boolean): number {
-  let score = 0;
-  const nm = `${seed.name} ${seed.name_en ?? ""}`;
-  // 세계적 마퀴 명소(유니버설 등)·아이코닉 랜드마크는 컨셉과 무관하게 상위 후보 보장
-  if (MARQUEE_RE.test(nm)) score += 8;
-  if (ICONIC_RE.test(nm)) score += 8;
-  if (isThemeParkCats(seed.categories)) score += 3;
-  if (seed.notable) score += 3;
-  if (wikiNear) score += 2;
-  if (seed.on_osm) score += 3; // OSM 존재 = 현존·구글지도 검색 가능성 → 강하게 우대
-  const cats = seed.categories ?? [];
-  const overlap = cats.filter((c) => pref.has(c as Bucket)).length;
-  score += Math.min(overlap, 2) * 2;
-  if (seed.opening_hours) score += 1; // 정보가 있는 곳 우대
-  if (cats.length === 0 && !seed.notable) score -= 1; // 분류불가·무명 감점
-  return score;
-}
-
-/** 컨셉/스타일/유명도로 상위 limit 개 POI 선별. */
-export function selectPois(seeds: PoiSeed[], wiki: WikiArticle[], opts: SelectOpts): PoiSeed[] {
-  const pref = conceptBuckets(opts.concept, opts.styles);
-  const scored = seeds.map((seed) => ({
-    seed,
-    score: scoreSeed(seed, pref, hasNearWiki(wiki, seed.location)),
-  }));
-  scored.sort((a, b) => b.score - a.score);
-  return scored
-    .filter((x) => x.score > 0) // 무명·무관 장소 제외
-    .slice(0, opts.limit)
-    .map((x) => x.seed);
-}
-
-function hasNearWiki(wiki: WikiArticle[], at: GeoPoint): boolean {
-  return wiki.some((w) => haversineMeters(w.location, at) <= TOLERANCE.geo_distance_m);
-}
-
 // ── Wikipedia 기반 POI 후보(클라우드에서 안정적인 주 소스) ─────────────
 /** 관광지가 아닌 위키 문서(역/학교/관공서/기업 등) 배제. */
 const WIKI_BLOCK =
@@ -166,14 +118,17 @@ export function inferCategoriesFromTitle(title: string): Bucket[] {
   const b = new Set<Bucket>();
   const t = title.toLowerCase();
   // 성: castle, -jo, 城
-  if (/castle|城|palace|궁|\bfort\b|[-\s]jō?\b|[-\s]jo\b/.test(t)) b.add("history");
+  if (/castle|城|palace|궁|\bfort\b|[-\s]jō?\b|[-\s]jo\b|유적|사적지|고궁/.test(t)) b.add("history");
   // 사찰/신사: temple, -ji/-dera/-tera(절), shrine, -taisha/-jinja/-jingu/-gu(신사)
-  if (/temple|shrine|寺|神社|사원|사찰|신사|[-\s](ji|dera|tera)\b|(taisha|jinja|jingu|jingū)\b/.test(t))
+  if (/temple|shrine|cathedral|basilica|mosque|pagoda|寺|神社|사원|사찰|신사|신궁|성당|모스크|[-\s](ji|dera|tera)\b|(taisha|jinja|jingu|jingū)\b/.test(t))
     b.add("religious");
   if (/museum|博物館|박물관|미술관/.test(t)) b.add("history");
   if (/gallery|\bart\b|미술/.test(t)) b.add("art");
   if (/park|公園|garden|庭園|정원|공원|[-\s]koen\b|[-\s]kōen\b/.test(t)) b.add("nature");
-  if (/tower|타워|observator|전망|展望|\bsky\b/.test(t)) b.add("view");
+  if (/tower|타워|스카이트리|skytree|observ|전망|展望|\bsky\b/.test(t)) b.add("view");
+  if (/monument|landmark|historic|\bgate\b|bridge|square|plaza|fountain|ruins|기념물|랜드마크|광장|분수|성문/.test(t)) b.add("history");
+  if (/beach|waterfall|mountain|\bisland\b|\blake\b|hot spring|onsen|해변|해수욕장|폭포|온천|호수|계곡|오름|\bcave\b|동굴/.test(t))
+    b.add("nature");
   if (/zoo|動物園|aquarium|水族館|동물원|수족관/.test(t)) {
     b.add("family");
     b.add("activity");
@@ -188,39 +143,8 @@ export function inferCategoriesFromTitle(title: string): Bucket[] {
     b.add("activity");
     b.add("family");
   }
-  if (/market|市場|시장|\bmall\b|백화점|shopping/.test(t)) b.add("shopping");
+  if (/market|市場|시장|\bmall\b|백화점|shopping|쇼핑|전자상가|번화가/.test(t)) b.add("shopping");
   return [...b];
-}
-
-/** Wikipedia geosearch 결과를 POI 후보로. 유명(notable) 처리, 비관광 문서 제외. */
-export function wikiFallbackSeeds(wiki: WikiArticle[]): PoiSeed[] {
-  return wiki
-    .filter((w) => !WIKI_BLOCK.test(w.title))
-    .map((w) => {
-      const cats = inferCategoriesFromTitle(w.title);
-      return {
-        name: w.title,
-        name_en: w.title,
-        location: w.location,
-        categories: cats,
-        notable: true, // 위키백과 등재 = 유명
-        origin: "wiki" as const,
-      };
-    });
-}
-
-/**
- * OSM 후보(정보 풍부) 우선, OSM 에 없는 위키 명소를 추가 병합.
- * 위키 명소가 OSM 지점과 근접하면 on_osm=true(현존·구글검색 가능성) 표시.
- */
-export function mergeByProximity(osmSeeds: PoiSeed[], wikiSeeds: PoiSeed[]): PoiSeed[] {
-  const out: PoiSeed[] = osmSeeds.map((s) => ({ ...s, origin: "osm", on_osm: true }) as PoiSeed);
-  for (const w of wikiSeeds) {
-    const near = osmSeeds.some((o) => haversineMeters(o.location, w.location) <= TOLERANCE.geo_distance_m);
-    if (near) continue; // OSM 에 이미 있으면 중복 → OSM 것 사용
-    out.push({ ...w, on_osm: false });
-  }
-  return out;
 }
 
 /** 폐관/철거/이전 등 '현재 방문 불가/구글 미검색' 가능성이 높은 설명. */
@@ -243,8 +167,9 @@ const RESIDENTIAL_RE =
 const LODGING_DESC_RE =
   /\b(campground|camping\s*resort|camping|caravan\s*park|rv\s*park|holiday\s*park)\b|\bis\s+an?\s+(\w+\s+){0,3}(hotel|motel|inn|hostel|guest\s*house|resort\s*hotel|lodge)\b|캠핑장|야영장/i;
 
-/** 유명도 신호(위키 설명에 자주 등장). */
-const FAME_RE = /famous|popular|iconic|landmark|one of the|most (visited|famous)|major|well-known|renowned|must-see|symbol of|largest|oldest|tallest/i;
+export const isMarquee = (name: string) => MARQUEE_RE.test(name);
+export const isIconic = (name: string) => ICONIC_RE.test(name);
+export const isWikiBlocked = (title: string) => WIKI_BLOCK.test(title);
 
 /**
  * 세계적 마퀴 명소 — 여행 순위 상위에 반드시 오르는 대표 명소/테마파크.
@@ -288,31 +213,6 @@ const ICONIC_RE = new RegExp(
   ].join("|"),
   "i",
 );
-
-/** 종일 테마파크 유형(카테고리로 판단) — 대표 명소로 강하게 우대. */
-function isThemeParkCats(cats: string[] | undefined): boolean {
-  const c = cats ?? [];
-  return c.includes("activity") && c.includes("family");
-}
-
-/**
- * 유명도 점수 — 무명 신사보다 오사카성·유니버설 같은 유명 명소를 상위로.
- * 마퀴 명소(테마파크·랜드마크) > OSM 관광태그 + 위키 설명 분량(인지도) + 유명 키워드.
- */
-export function fameScore(seed: PoiSeed): number {
-  let s = 0;
-  const name = `${seed.name} ${seed.name_en ?? ""}`;
-  if (MARQUEE_RE.test(name)) s += 10; // 세계적 명소(테마파크 등) 최상위
-  if (ICONIC_RE.test(name)) s += 11; // 도시 대표 아이코닉 랜드마크(사그라다 등) 1순위
-  if (isThemeParkCats(seed.categories)) s += 4; // 테마파크 유형(종일 코스)
-  if (seed.on_osm) s += 4; // OSM 관광 태그 = 실제 방문 명소
-  if (seed.notable) s += 2;
-  const desc = seed.description ?? "";
-  s += Math.min(desc.length / 40, 4); // 설명 길수록 유명
-  if (FAME_RE.test(desc)) s += 3;
-  s += Math.min((seed.categories ?? []).length, 2);
-  return s;
-}
 
 export function isDefunctDescription(desc?: string): boolean {
   return !!desc && DEFUNCT_RE.test(desc);

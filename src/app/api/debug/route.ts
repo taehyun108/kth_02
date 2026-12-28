@@ -55,7 +55,7 @@ export async function GET(req: Request) {
   const descriptions = Object.fromEntries([...descMap.entries()].map(([k, v]) => [k, v.extract ?? v.description ?? ""]));
 
   // 4) 식당 소스
-  const restaurants = await discoverRestaurants(ctx.center)
+  const restaurants = await discoverRestaurants([ctx.center], 5000, false)
     .then((r) => ({ ok: true, count: r.length, sample: r.slice(0, 5).map((s) => s.name) }))
     .catch((e) => ({ ok: false, error: String(e).slice(0, 200) }));
 

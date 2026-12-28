@@ -1,5 +1,6 @@
 import "server-only";
 import { fetchJson } from "@/lib/http";
+import { sentences } from "../place-details";
 
 /**
  * Wikipedia 요약 설명 배치 조회 — 추천 사유의 실제 근거(§0).
@@ -68,7 +69,7 @@ export async function wikiDescriptions(titles: string[]): Promise<Map<string, Wi
           if (p.missing !== undefined) continue;
           const koTitle = p.langlinks?.find((l) => l.lang === "ko")?.["*"];
           byTitle.set(p.title, {
-            ...(p.extract ? { en: truncate(p.extract) } : {}),
+            ...(p.extract ? { en: tidyExtract(p.extract) } : {}),
             ...(p.description ? { description: p.description } : {}),
             ...(koTitle ? { koTitle } : {}),
           });
@@ -103,7 +104,7 @@ export async function wikiDescriptions(titles: string[]): Promise<Map<string, Wi
 }
 
 /** 한국어 위키백과 제목들 → 한국어 요약 맵(배치 병렬). */
-async function fetchKoreanExtracts(koTitles: string[]): Promise<Map<string, string>> {
+export async function fetchKoreanExtracts(koTitles: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   const uniq = [...new Set(koTitles)].filter(Boolean).slice(0, 60);
   const chunks: string[][] = [];
@@ -122,7 +123,7 @@ async function fetchKoreanExtracts(koTitles: string[]): Promise<Map<string, stri
       const byTitle = new Map<string, string>();
       for (const p of Object.values(data.query?.pages ?? {})) {
         if (p.missing !== undefined || !p.extract) continue;
-        byTitle.set(p.title, truncate(p.extract));
+        byTitle.set(p.title, tidyExtract(p.extract));
       }
       for (const orig of chunk) {
         const finalTitle = resolveAlias(orig, alias);
@@ -143,12 +144,24 @@ function resolveAlias(title: string, alias: Map<string, string>): string {
   return t;
 }
 
-function truncate(s: string): string {
-  const clean = s.replace(/\s+/g, " ").trim();
-  if (clean.length <= 160) return clean;
-  const cut = clean.slice(0, 160);
-  const lastDot = cut.lastIndexOf(". ");
-  const lastKoDot = cut.lastIndexOf("다. ");
-  const stop = Math.max(lastDot, lastKoDot);
-  return (stop > 60 ? cut.slice(0, stop + 1) : cut) + "…";
+const MAX_CHARS = 260;
+
+/**
+ * 소개 글 다듬기: 첫 문장에 끼어 있는 원어·발음 괄호를 빼고, 문장이 끝나는 곳에서 자른다.
+ */
+export function tidyExtract(raw: string): string {
+  let s = raw.replace(/\s+/g, " ").trim();
+  // 겹친 괄호는 한 겹으로 펴고, 원어 표기·발음이 들어 있는 괄호만 뺀다.
+  for (let prev = ""; prev !== s; ) {
+    prev = s;
+    s = s.replace(/\(([^()]*)\(([^()]*)\)/g, "($1 $2");
+  }
+  s = s.replace(/\s*\(([^()]*)\)/g, (all, inner: string) =>
+    /[\u3040-\u30ff\u3400-\u9fff\u0e00-\u0e7f\u0400-\u04ff]|어:|\[|pronounced|발음|;|^\s*$/.test(inner) ? "" : all,
+  );
+  // 괄호 안 발음에 맞춰 붙은 조사를 표제어에 맞춘다: "메이지 신궁는" → "메이지 신궁은"
+  s = s.replace(/^([^.]{0,40}?[가-힣])(은|는) /, (_, head: string) =>
+    `${head}${(head.charCodeAt(head.length - 1) - 0xac00) % 28 ? "은" : "는"} `,
+  );
+  return sentences(s.replace(/\[[^\]]*\]/g, "").replace(/\s+([,.])/g, "$1"), MAX_CHARS);
 }

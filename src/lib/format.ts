@@ -118,6 +118,11 @@ export function googleMapsDirections(stops: LatLng[], mode = "transit"): string 
   );
 }
 
+/** 두 지점 사이 길찾기 — 실제 노선·시간·요금은 여기서 확인한다. */
+export function googleMapsLeg(from: LatLng, to: LatLng, mode: string): string {
+  return googleMapsDirections([from, to], mode);
+}
+
 /** 네이버 블로그 검색(최신 후기). */
 export function naverBlogSearch(query: string): string {
   return `https://search.naver.com/search.naver?where=blog&query=${encodeURIComponent(query)}`;

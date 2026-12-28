@@ -1,36 +1,57 @@
 import type { VerifiedFact } from "@/core/types/verified-fact";
-import type { Poi, Restaurant } from "@/core/types/domains";
+import type { GeoPoint, Poi, Restaurant } from "@/core/types/domains";
 import type { ItineraryDay, ItineraryItem, VerificationSummary } from "@/core/types/itinerary";
-import type { TravelLeg } from "@/core/types/domains";
 import { hasSourcedValue } from "@/core/types/verified-fact";
+import { haversineMeters } from "@/lib/geo";
+import { openWindows } from "@/lib/opening-hours";
+import type { LegFn } from "./leg";
+import { DEFAULT_STAY_MIN, isMuseum, stayMinutes } from "./stay";
 
-// 조립 파라미터(§6)
+const H = 60;
+// 조립 파라미터(§6). 시각은 자정 기준 분.
 export const PLAN = {
-  DAY_START_MIN: 9 * 60, // 09:00
-  POI_DURATION_MIN: 90,
-  ALL_DAY_MIN: 360, // 종일 체류형(테마파크) 6시간
-  LUNCH_MIN: 12 * 60 + 30, // 12:30
-  LUNCH_DURATION: 60,
-  DINNER_MIN: 18 * 60 + 30, // 18:30
-  DINNER_DURATION: 75,
-  LUNCH_LATEST_START: 14 * 60, // 도착일: 이보다 늦게 시작하면 점심 생략
-  DINNER_LATEST_START: 20 * 60 + 30, // 도착일: 이보다 늦게 시작하면 저녁 생략
-  ARRIVAL_DAY_POI_END: 20 * 60, // 도착일: 관광은 20:00 전에 마침(심야 배치 방지)
-  MAX_ACTIVITY_MIN: 10 * 60, // 하루 활동 상한 10시간
-  TRAVEL_RATIO_CAP: 0.25, // 이동시간 비율 상한 25%
+  DAY_START_MIN: 9 * H,
+  /** 낮 관광을 마치는 시각. 저녁 식사 전에 숙소에 들르거나 쉴 틈을 남긴다. */
+  DAY_POI_END: 17 * H + 45,
+  /** 오후 늦게 도착한 날은 이때까지 관광한다(심야 배치 방지). */
+  ARRIVAL_DAY_POI_END: 20 * H,
+  LATE_START: 14 * H,
+  /** 영업시간을 모르는 실내 시설은 이 시각 이후에 넣지 않는다. */
+  UNKNOWN_CLOSE: 17 * H + 30,
+  LUNCH: { from: 11 * H + 20, latest: 14 * H, minutes: 60 },
+  DINNER: { from: 18 * H, latest: 20 * H + 30, minutes: 75 },
+  /** 야경은 이 시각 이후에 넣고 이때까지 마친다. */
+  EVENING_FROM: 18 * H,
+  EVENING_END: 22 * H + 30,
+  /** 문 여는 시각을 기다리는 한도. 아침 첫 일정은 늦게 시작하면 되므로 더 길게 본다. */
+  MAX_WAIT: 40,
+  MAX_WAIT_FIRST: 120,
+  /** 빈 시간을 채우려고 추천 장소를 더할 때 허용하는 이동시간. */
+  SPARE_MAX_LEG: 35,
+  /** 식당은 이 거리 안에서만 고른다. */
+  FOOD_MAX_KM: 3,
+  /** 하루에 박물관·미술관만 이어지지 않게 한다(사용자가 담은 곳은 예외). */
+  MAX_MUSEUMS: 2,
+  MAX_ACTIVITY_MIN: 10 * H, // 하루 활동 상한 10시간
+  TRAVEL_RATIO_WARN: 0.35,
 } as const;
+
+type PoiFact = VerifiedFact<Poi> & { value: Poi };
+type FoodFact = VerifiedFact<Restaurant> & { value: Restaurant };
 
 export interface DayAssemblyInput {
   date: string;
   weekday: number; // 0=일 … 6=토
   city: string;
-  pois: VerifiedFact<Poi>[]; // 방문 순서(최적화 완료)
-  legMinutes: number[]; // 각 POI 진입 이동시간(분). [0]=일과 시작→첫 POI
-  legMode: TravelLeg["mode"];
-  legEstimated: boolean;
-  legSource: string;
-  lunch?: VerifiedFact<Restaurant>;
-  dinner?: VerifiedFact<Restaurant>;
+  /** 이 날 갈 곳(동선 순). 사용자가 담은 곳은 먼저 배치한다. */
+  pois: VerifiedFact<Poi>[];
+  /** 해 진 뒤에 갈 곳(야경·야시장). */
+  evening?: VerifiedFact<Poi>;
+  /** 시간이 남을 때 넣을 후보(추천 순). */
+  spares?: VerifiedFact<Poi>[];
+  /** 식당 후보(추천 순). */
+  foods?: VerifiedFact<Restaurant>[];
+  leg: LegFn;
   firstDayStartMin?: number; // 첫날 도착·입국심사 반영 시작시각
   lastDayEndMin?: number; // 마지막날 공항 역산 종료시각
 }
@@ -48,146 +69,211 @@ function toMinutes(hhmm: string): number {
   return h! * 60 + m!;
 }
 
-/** 구조화된 영업시간(7요일 배열)에서 [s,e] 창을 수용하는지. 정보 없으면 제약 없음. */
-export function fitsOpeningHours(poi: Poi, weekday: number, startMin: number, endMin: number): boolean {
-  if (poi.closed_days?.includes(weekday)) return false;
-  const oh = poi.opening_hours;
-  if (!oh || oh.length !== 7) return true; // 시간 정보 미확인 → 배치 허용(추정 금지)
-  const win = oh[weekday];
-  if (win === null || win === undefined) return false; // 해당 요일 휴무
-  const m = /^(\d{2}):(\d{2})-(\d{2}):(\d{2})$/.exec(win);
-  if (!m) return true;
-  const openMin = Number(m[1]) * 60 + Number(m[2]);
-  const closeMin = Number(m[3]) * 60 + Number(m[4]);
-  return startMin >= openMin && endMin <= closeMin;
+type Hours = Pick<Poi, "closed_days" | "opening_hours">;
+
+/** 요일별 영업시간이 [s,e] 를 통째로 포함하는지. 정보가 없으면 막지 않는다(추정 금지). */
+export function fitsOpeningHours(place: Hours, weekday: number, startMin: number, endMin: number): boolean {
+  if (place.closed_days?.includes(weekday)) return false;
+  const oh = place.opening_hours;
+  if (!oh || oh.length !== 7) return true;
+  return openWindows(oh[weekday]).some(([o, c]) => startMin >= o && endMin <= c);
 }
 
-/** 그날 관광을 끝내야 하는 시각. 늦게 도착한 날은 심야까지 밀리지 않게 제한한다. */
+/** at 이후 문이 열려 있는 가장 이른 시작 시각. 그날 불가능하면 null. */
+function openStart(place: Hours, weekday: number, at: number, minutes: number): number | null {
+  if (fitsOpeningHours(place, weekday, at, at + minutes)) return at;
+  if (place.closed_days?.includes(weekday)) return null;
+  const starts = openWindows(place.opening_hours?.[weekday])
+    .filter(([o, c]) => o >= at && o + minutes <= c)
+    .map(([o]) => o);
+  return starts.length > 0 ? Math.min(...starts) : null;
+}
+
+/** 그날 낮 관광을 끝내야 하는 시각. */
 function poiEndCap(startMin: number, endCap: number): number {
-  return startMin > PLAN.DAY_START_MIN ? Math.min(endCap, PLAN.ARRIVAL_DAY_POI_END) : endCap;
+  return Math.min(endCap, startMin >= PLAN.LATE_START ? PLAN.ARRIVAL_DAY_POI_END : PLAN.DAY_POI_END);
 }
 
 /** 항공편 시각으로 제한된 하루에 관광지를 한 곳이라도 넣을 수 있는지. */
 export function canHostPoi(startMin: number = PLAN.DAY_START_MIN, endCap: number = 24 * 60): boolean {
-  return startMin + PLAN.POI_DURATION_MIN <= poiEndCap(startMin, endCap);
+  return startMin + DEFAULT_STAY_MIN <= poiEndCap(startMin, endCap);
+}
+
+/** 해가 진 뒤가 좋은 곳인지. */
+export function isEvening(p: Poi): boolean {
+  return p.time_pref === "evening" || (p.not_before !== undefined && toMinutes(p.not_before) >= 17 * 60);
 }
 
 /**
- * 하루 일정을 조립한다. 휴무/영업시간 밖 POI 는 배치하지 않고 경고로 남긴다
- * (→ 휴무일 방문 배치 0건, §10). 활동 10시간·이동 25% 상한을 검사한다.
+ * 하루 일정을 시간 순서대로 채운다. 매번 지금 있는 곳에서 가깝고 그 시각에 열려 있는 곳을 고르고,
+ * 식사 시간이 되면 그 자리에서 가까운 식당을 넣는다. 야경 명소는 저녁 식사 뒤에 둔다.
  */
 export function assembleDay(input: DayAssemblyInput): ItineraryDay {
-  const warnings: string[] = [];
-  const items: ItineraryItem[] = [];
-  const dayStart = input.firstDayStartMin ?? PLAN.DAY_START_MIN;
-  let cursor = dayStart;
+  const { weekday, leg } = input;
+  const start = input.firstDayStartMin ?? PLAN.DAY_START_MIN;
   const endCap = input.lastDayEndMin ?? 24 * 60;
-  const poiCap = poiEndCap(dayStart, endCap);
-  const outOfTime: string[] = []; // 항공편 시각 때문에 빠진 관광지
+  const items: ItineraryItem[] = [];
+  const warnings: string[] = [];
+  const planned = input.pois.filter(hasSourcedValue);
+  const spares = (input.spares ?? []).filter(hasSourcedValue);
+  const foods = (input.foods ?? []).filter(hasSourcedValue);
+  const cuisines = new Set<string>();
+  let cursor = start;
+  let here: GeoPoint | null = null;
   let activity = 0;
   let travel = 0;
-  // 식사 시간이 지나 도착한 날은 그 끼니를 건너뛴다.
-  let lunchPlaced = dayStart > PLAN.LUNCH_LATEST_START;
-  let dinnerPlaced = dayStart > PLAN.DINNER_LATEST_START;
+  let inPark = false;
+  let museums = 0;
 
-  const placeMeal = (meal: VerifiedFact<Restaurant> | undefined, at: number, dur: number): boolean => {
-    if (!meal || !hasSourcedValue(meal) || at + dur > endCap) return false;
+  const go = (to: GeoPoint) => (here ? leg(here, to) : null);
+  const put = (kind: ItineraryItem["kind"], fact: PoiFact | FoodFact, at: number, minutes: number) => {
+    const l = go(fact.value.location);
     items.push({
-      kind: "food",
-      name: meal.value.name,
-      place: meal,
+      kind,
+      name: fact.value.name,
+      place: fact,
       start: toHHMM(at),
-      end: toHHMM(at + dur),
+      end: toHHMM(at + minutes),
+      ...(l ? { travel_from_prev: l } : {}),
     });
-    activity += dur;
+    travel += l?.minutes ?? 0;
+    activity += minutes;
+    cursor = at + minutes;
+    here = fact.value.location;
+  };
+
+  // ── 저녁에 갈 곳을 먼저 정한다. 저녁 식사 뒤에 안 되면 해 질 무렵, 그것도 안 되면 낮 후보로 돌린다.
+  let evening: PoiFact | null = null;
+  let beforeDinner = false;
+  if (input.evening && hasSourcedValue(input.evening)) {
+    const p = input.evening.value;
+    const min = stayMinutes(p);
+    const fits = (at: number) => at + min <= Math.min(endCap, PLAN.EVENING_END) && fitsOpeningHours(p, weekday, at, at + min);
+    if (fits(PLAN.DINNER.from + PLAN.DINNER.minutes + 30)) evening = input.evening;
+    else if (fits(16 * H + 45) && !p.not_before) [evening, beforeDinner] = [input.evening, true];
+    else if (!p.not_before) planned.push(input.evening);
+  }
+  const poiCap = beforeDinner ? Math.min(poiEndCap(start, endCap), 16 * H + 30) : poiEndCap(start, endCap);
+
+  const eat = (slot: typeof PLAN.LUNCH | typeof PLAN.DINNER): boolean => {
+    let best: { f: FoodFact; at: number; cost: number } | null = null;
+    const goal = slot === PLAN.DINNER && evening && !beforeDinner ? evening.value.location : null;
+    foods.forEach((f, rank) => {
+      const at = here ?? planned[0]?.value.location ?? f.value.location;
+      const km = haversineMeters(at, f.value.location) / 1000;
+      // 저녁 먹고 야경을 보러 갈 때는 야경 명소 쪽 식당도 좋다
+      const goalKm = goal ? haversineMeters(goal, f.value.location) / 1000 : km;
+      if (Math.min(km, goalKm) > PLAN.FOOD_MAX_KM) return;
+      const from = Math.max(cursor + (go(f.value.location)?.minutes ?? 0), slot.from);
+      const open = openStart(f.value, weekday, from, slot.minutes);
+      if (open === null || open > slot.latest || open - from > 45 || open + slot.minutes > endCap) return;
+      const cuisine = mainCuisine(f.value);
+      const cost =
+        (goal ? 0.3 * km + goalKm : km) +
+        rank * 0.02 +
+        (open - from) / 40 +
+        (cuisine && cuisines.has(cuisine) ? 1 : 0) +
+        (f.value.opening_hours ? 0 : 0.3);
+      if (!best || cost < best.cost) best = { f, at: open, cost };
+    });
+    if (!best) return false;
+    const { f, at } = best as { f: FoodFact; at: number };
+    put("food", f, at, slot.minutes);
+    foods.splice(foods.indexOf(f), 1);
+    const c = mainCuisine(f.value);
+    if (c) cuisines.add(c);
     return true;
   };
 
-  for (let i = 0; i < input.pois.length; i++) {
-    const fact = input.pois[i]!;
-    if (!hasSourcedValue(fact)) {
-      // 값·출처가 전혀 없는 완전 미확인 항목만 제외(유령 장소 0건 유지)
-      warnings.push(`출처 없는 항목 제외: ${fact.value?.name ?? "미상"}`);
+  const nextPoi = (): { fact: PoiFact; at: number; minutes: number; from: PoiFact[] } | null => {
+    for (const list of [planned, spares]) {
+      let best: { fact: PoiFact; at: number; minutes: number; from: PoiFact[]; cost: number } | null = null;
+      list.forEach((fact, i) => {
+        const p = fact.value;
+        const minutes = stayMinutes(p);
+        const l = go(p.location)?.minutes ?? 0;
+        if (isMuseum(p) && !p.pick && museums >= PLAN.MAX_MUSEUMS) return;
+        if (list === spares && (p.all_day || l > PLAN.SPARE_MAX_LEG)) return;
+        const from = Math.max(cursor + l, p.not_before ? toMinutes(p.not_before) : 0);
+        const at = openStart(p, weekday, from, minutes);
+        if (at === null || at - from > (here ? PLAN.MAX_WAIT : PLAN.MAX_WAIT_FIRST)) return;
+        if (at + minutes > poiCap || activity + minutes > PLAN.MAX_ACTIVITY_MIN) return;
+        if (!p.opening_hours && isIndoor(p) && start < PLAN.LATE_START && at + minutes > PLAN.UNKNOWN_CLOSE) return;
+        const cost =
+          l +
+          (at - from) +
+          i * 2 +
+          (p.pick ? -60 : 0) +
+          (p.all_day ? -40 : 0) +
+          (p.time_pref === "morning" ? (at < 11 * H ? -30 : 10) : 0) +
+          (p.time_pref === "evening" ? 25 : 0);
+        if (!best || cost < best.cost) best = { fact, at, minutes, from: list, cost };
+      });
+      if (best) return best;
+    }
+    return null;
+  };
+
+  // ── 낮 일정
+  let lunchDone = start > PLAN.LUNCH.latest;
+  const lunch = () => {
+    lunchDone = true;
+    if (eat(PLAN.LUNCH)) return;
+    const at = Math.max(cursor, PLAN.LUNCH.from);
+    if (at > PLAN.LUNCH.latest || at + PLAN.LUNCH.minutes > endCap) return;
+    cursor = at + PLAN.LUNCH.minutes;
+    warnings.push(`동선 근처에서 그 시간에 여는 식당을 찾지 못해 ${toHHMM(at)}부터 1시간을 점심시간으로 비워 두었습니다.`);
+  };
+  for (;;) {
+    if (!lunchDone && cursor >= PLAN.LUNCH.from) {
+      lunch();
       continue;
     }
-    const poi = fact.value;
-    const leg = input.legMinutes[i] ?? 0;
-
-    const notBefore = poi.not_before ? toMinutes(poi.not_before) : 0;
-
-    // 식사 시간대 진입 시 식당 삽입(야시장처럼 기다려야 하는 곳이면 그 전에 점심을 먹는다)
-    if (!lunchPlaced && Math.max(cursor + leg, notBefore) >= PLAN.LUNCH_MIN) {
-      const at = Math.max(cursor + leg, PLAN.LUNCH_MIN);
-      if (placeMeal(input.lunch, at, PLAN.LUNCH_DURATION)) cursor = at + PLAN.LUNCH_DURATION;
-      lunchPlaced = true;
+    const n = nextPoi();
+    // 이 곳을 다 보고 나면 점심이 너무 늦어지는 경우 먼저 먹는다
+    if (!lunchDone && (!n || (!n.fact.value.all_day && n.at + n.minutes > 13 * H + 10))) {
+      lunch();
+      continue;
     }
-
-    // 종일 체류형(테마파크)은 긴 블록으로 배치
-    const durationMin = poi.all_day ? PLAN.ALL_DAY_MIN : PLAN.POI_DURATION_MIN;
-    const startMin = Math.max(cursor + leg, notBefore);
-    const endMin = startMin + durationMin;
-
-    if (endMin > poiCap) {
-      outOfTime.push(poi.name);
-      continue; // 종일형이 안 들어가도 뒤의 짧은 일정은 들어갈 수 있다
-    }
-    if (!fitsOpeningHours(poi, input.weekday, startMin, endMin)) {
-      warnings.push(`휴무/영업시간 밖으로 제외: ${poi.name}`);
-      continue; // 휴무일·시간 밖은 배치하지 않음
-    }
-    if (activity + durationMin > PLAN.MAX_ACTIVITY_MIN && items.some((it) => it.kind === "poi")) {
-      warnings.push("하루 활동 10시간 상한 초과 → 이후 일정 다음 날 재배치 권장");
-      break;
-    }
-    if (poi.all_day) {
-      warnings.push(`${poi.name}: 종일 코스 — 내부 어트랙션·식당 이용(순서·메뉴는 후기 링크 참고)`);
-    }
-
-    items.push({
-      kind: "poi",
-      name: poi.name,
-      place: fact,
-      start: toHHMM(startMin),
-      end: toHHMM(endMin),
-      travel_from_prev: {
-        minutes: leg,
-        mode: input.legMode,
-        estimated: input.legEstimated,
-        source_name: input.legSource,
-      },
-    });
-    travel += leg;
-    activity += durationMin;
-    cursor = endMin;
+    if (!n) break;
+    put("poi", n.fact, n.at, n.minutes);
+    n.from.splice(n.from.indexOf(n.fact), 1);
+    if (isMuseum(n.fact.value)) museums++;
+    if (n.fact.value.all_day) lunchDone = inPark = true;
   }
 
-  if (outOfTime.length > 0) {
-    warnings.push(`시간 부족으로 제외: ${outOfTime.join(", ")}`);
+  // ── 해 질 무렵·저녁 식사·야경
+  const night = (from: number) => {
+    if (!evening) return;
+    const p = evening.value;
+    const minutes = stayMinutes(p);
+    const at = openStart(
+      p,
+      weekday,
+      Math.max(cursor + (go(p.location)?.minutes ?? 0), from, p.not_before ? toMinutes(p.not_before) : 0),
+      minutes,
+    );
+    if (at === null || at + minutes > Math.min(endCap, PLAN.EVENING_END) || activity + minutes > PLAN.MAX_ACTIVITY_MIN) return;
+    put("poi", evening, at, minutes);
+  };
+  if (beforeDinner) night(16 * H + 45);
+  if (start <= PLAN.DINNER.latest && endCap >= PLAN.DINNER.from + PLAN.DINNER.minutes && !eat(PLAN.DINNER)) {
+    const at = Math.max(cursor, PLAN.DINNER.from);
+    warnings.push(`동선 근처에서 그 시간에 여는 식당을 찾지 못해 ${toHHMM(at)}부터 저녁 식사 시간을 비워 두었습니다.`);
+    cursor = at + PLAN.DINNER.minutes;
   }
+  if (!beforeDinner) night(PLAN.EVENING_FROM);
 
-  // 점심을 아직 못 넣었으면(POI 가 적어 식사시간대에 도달 못 한 경우) 배치.
-  // 마지막 관광 종료(cursor) 이후로 넣어 POI 와 시간이 겹치지 않게 한다(겹침 버그 수정).
-  if (!lunchPlaced) {
-    const at = Math.max(cursor, PLAN.LUNCH_MIN);
-    if (placeMeal(input.lunch, at, PLAN.LUNCH_DURATION)) cursor = at + PLAN.LUNCH_DURATION;
-    lunchPlaced = true;
-  }
-
-  // 저녁 삽입
-  if (!dinnerPlaced) {
-    placeMeal(input.dinner, Math.max(cursor, PLAN.DINNER_MIN), PLAN.DINNER_DURATION);
-    dinnerPlaced = true;
-  }
-
-  const denom = activity + travel;
-  const travel_ratio = denom > 0 ? travel / denom : 0;
-  if (travel_ratio > PLAN.TRAVEL_RATIO_CAP) {
-    warnings.push(`이동시간 비율 ${(travel_ratio * 100).toFixed(0)}% > 25% → 동선 재배치 권장`);
+  if (inPark) warnings.push("종일 코스가 있는 날입니다. 점심은 안에서 먹는 것으로 잡았습니다.");
+  const total = activity + travel;
+  const travel_ratio = total > 0 ? travel / total : 0;
+  if (travel_ratio > PLAN.TRAVEL_RATIO_WARN) {
+    warnings.push(`이동이 많은 날입니다. 전체 시간의 ${(travel_ratio * 100).toFixed(0)}%를 이동에 씁니다.`);
   }
 
   return {
     date: input.date,
-    weekday: input.weekday,
+    weekday,
     city: input.city,
     items,
     total_activity_minutes: activity,
@@ -195,6 +281,15 @@ export function assembleDay(input: DayAssemblyInput): ItineraryDay {
     travel_ratio,
     warnings,
   };
+}
+
+function mainCuisine(r: Restaurant): string | undefined {
+  return r.cuisine?.split(/[;,]/)[0]?.trim().toLowerCase() || undefined;
+}
+
+/** 문을 닫는 시설인지(거리·공원·전망 장소는 늦게도 볼 수 있다). */
+function isIndoor(p: Poi): boolean {
+  return (p.categories ?? []).some((c) => c === "history" || c === "religious" || c === "art" || c === "family");
 }
 
 /** 검증 등급 분포 요약(§8 검증 리포트). */

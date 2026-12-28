@@ -37,12 +37,31 @@ export interface WeatherDay {
 // --- poi-agent → pois.json ---
 export type TimePref = "morning" | "day" | "evening";
 
+/** 방문에 필요한 정보. 값마다 어느 출처에서 왔는지 함께 둔다. */
+export interface PlaceDetails {
+  hours_source?: string;
+  /** 같은 영업시간을 적은 다른 출처. */
+  hours_agree?: string;
+  /** 다른 영업시간을 적은 출처. */
+  hours_other?: { source: string; week: (string | null)[] };
+  /** 요일별로 풀지 못한 영업시간 원문. */
+  hours_raw?: string;
+  price?: string;
+  price_source?: string;
+  website?: string;
+  phone?: string;
+  /** 여행 안내 글(영문)의 가는 길·소개. */
+  directions?: string;
+  guide?: string;
+  guide_url?: string;
+}
+
 export interface Poi {
   name: string; // 현지(원어) 이름 — OSM 'name'
   name_en?: string; // 영어 이름 — OSM 'name:en'
   name_ko?: string; // 한국어 이름 — OSM 'name:ko'
   location: GeoPoint;
-  /** 요일별 운영시간 [0=일 … 6=토], "HH:MM-HH:MM" 또는 null(휴무). */
+  /** 요일별 운영시간 [0=일 … 6=토], "HH:MM-HH:MM"(여러 구간은 쉼표) 또는 null(휴무). */
   opening_hours?: (string | null)[];
   closed_days?: number[];
   admission_fee_local?: number | null;
@@ -61,6 +80,11 @@ export interface Poi {
   pick?: "classic" | "hot";
   /** 이 시각 전에는 배치하지 않는다(야시장 등). HH:MM */
   not_before?: string;
+  /** 카탈로그에 적어 둔 이용 팁. */
+  tip?: string;
+  /** 위키데이터 식별자 — 출처끼리 같은 장소인지 확인하는 데 쓴다. */
+  wikidata?: string;
+  details?: PlaceDetails;
 }
 
 // --- food-agent → restaurants.json ---
@@ -75,6 +99,7 @@ export interface Restaurant {
   price_level?: 1 | 2 | 3 | 4;
   reservation_required?: boolean;
   cuisine?: string;
+  details?: PlaceDetails;
 }
 
 // --- lodging-agent → hotels.json (OSM tourism=hotel 실존 숙소) ---

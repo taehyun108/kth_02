@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { cuisineDishes, recommendReason, menuHint, popularMenu, localeMenu } from "@/lib/recommend";
+import { cuisineDishes, foodReason, slotHint, menuHint, popularMenu, localeMenu } from "@/lib/recommend";
 import { timePrefFromCategories } from "@/agents/poi-select";
 import type { Poi, Restaurant } from "@/core/types/domains";
 
@@ -28,39 +28,23 @@ describe("cuisineDishes / menuHint / popularMenu", () => {
   });
 });
 
-describe("recommendReason", () => {
-  it("식당: 대표 요리 + 가격대", () => {
+describe("장소 소개", () => {
+  const poi = (over: Partial<Poi>): Poi => ({ name: "타워", location: { lat: 0, lng: 0 }, ...over });
+  it("식당: 대표 요리와 가격대", () => {
     const r: Restaurant = { name: "라멘집", location: { lat: 0, lng: 0 }, cuisine: "ramen", price_level: 2 };
-    const reason = recommendReason(r, "food", "low");
-    expect(reason).toContain("라멘 전문");
-    expect(reason).toContain("중간 가격대");
+    expect(foodReason(r)).toBe("라멘 · 중간 가격대");
   });
-  it("POI: 카테고리 + 감수성 + 교차검증", () => {
-    const p: Poi = { name: "타워", location: { lat: 0, lng: 0 }, categories: ["view"], time_pref: "evening" };
-    const reason = recommendReason(p, "poi", "medium");
-    expect(reason).toContain("전망 명소");
-    expect(reason).toContain("야경");
-    expect(reason).toContain("교차검증");
-  });
-
-  it("POI: Wikipedia 설명이 있으면 구체적 사유로 사용", () => {
-    const p: Poi = {
-      name: "Osaka Castle",
-      location: { lat: 0, lng: 0 },
-      categories: ["history"],
-      description: "Osaka Castle is one of Japan's most famous landmarks.",
-    };
-    const reason = recommendReason(p, "poi", "medium");
-    expect(reason).toContain("most famous landmarks");
-    expect(reason).toContain("[역사]");
+  it("시간대 안내는 실제로 그 시간에 넣었을 때만 나온다", () => {
+    expect(slotHint(poi({ time_pref: "evening" }), "19:30")).toContain("야경");
+    expect(slotHint(poi({ time_pref: "evening" }), "12:13")).toBeNull();
+    expect(slotHint(poi({ time_pref: "morning" }), "14:00")).toBeNull();
   });
 });
 
-describe("timePrefFromCategories (감수성)", () => {
-  it("전망=저녁, 시장=오전, 그 외=주간", () => {
+describe("timePrefFromCategories", () => {
+  it("전망 명소만 저녁으로 권한다", () => {
     expect(timePrefFromCategories(["view"])).toBe("evening");
-    expect(timePrefFromCategories(["shopping"])).toBe("morning");
-    expect(timePrefFromCategories(["history"])).toBe("day");
+    expect(timePrefFromCategories(["shopping"])).toBe("day");
     expect(timePrefFromCategories([])).toBe("day");
   });
 });

@@ -1,15 +1,17 @@
 import type { GeoPoint, Poi, Restaurant, Hotel } from "@/core/types/domains";
-import type { VerifiedFact } from "@/core/types/verified-fact";
+import type { Source, VerifiedFact } from "@/core/types/verified-fact";
 import type { Comparator, Observation } from "@/core/verification/observation";
 import { verify } from "@/core/verification/verifier";
 import { TOLERANCE } from "@/core/verification/tolerance";
 import { haversineMeters } from "@/lib/geo";
+import { sameName } from "@/lib/place-name";
+import { practicalInfo, type OsmTags } from "./place-details";
 import { timePrefFromCategories } from "./poi-select";
+import type { VoyageListing } from "./wikivoyage-parse";
 
 /**
  * OSM 발굴 결과(좌표 포함) → VerifiedFact 로 구성하는 순수 로직.
  * 이름 재조회 없이 발굴 시 받은 좌표를 그대로 쓰므로 언어 불일치 버그가 없다.
- * OSM 단일 출처면 low(표시됨), Wikipedia 가 100m 내에서 확인되면 medium 으로 승격.
  */
 
 export interface PoiSeed {
@@ -31,6 +33,19 @@ export interface PoiSeed {
   on_osm?: boolean;
   /** 종일 체류형(테마파크 등). */
   all_day?: boolean;
+  /** 위키데이터 번호. */
+  wikidata?: string;
+  /** 지도 원본 태그와 지도에 찍힌 위치. */
+  tags?: OsmTags;
+  osm_location?: GeoPoint;
+  /** 같은 장소를 다룬 여행 안내 항목. */
+  voyage?: VoyageListing;
+  /** 위키백과 표제어(괄호 포함)·한 줄 설명·언급 순위(0이 가장 많음). */
+  title_ko?: string;
+  title_en?: string;
+  short_desc?: string;
+  rank_ko?: number;
+  rank_en?: number;
 }
 export interface RestaurantSeed {
   name: string;
@@ -48,6 +63,9 @@ export interface RestaurantSeed {
   branded?: boolean;
   /** 웹사이트·전화·영업시간 등 정보 충실(자리 잡은 식당). */
   established?: boolean;
+  tags?: OsmTags;
+  /** 같은 식당을 다룬 여행 안내 항목. */
+  voyage?: VoyageListing;
 }
 export interface HotelSeed {
   name: string;
@@ -64,103 +82,118 @@ export interface WikiArticle {
   location: GeoPoint;
 }
 
-const OSM_SOURCE = { name: "OpenStreetMap/Overpass", url: "https://overpass-api.de/", tier: 2 as const };
-const WIKI_SOURCE = { name: "Wikipedia GeoSearch", url: "https://en.wikipedia.org/", tier: 2 as const };
+const OSM_SOURCE = { name: "OpenStreetMap", url: "https://overpass-api.de/", tier: 2 as const };
+const WIKI_SOURCE = { name: "위키백과", url: "https://en.wikipedia.org/", tier: 2 as const };
 
-function placeComparator<T extends { location: GeoPoint }>(): Comparator<T> {
+function placeComparator<T extends { location: GeoPoint }>(tolerance: number): Comparator<T> {
   return {
-    agree: (a, b) => haversineMeters(a.location, b.location) <= TOLERANCE.geo_distance_m,
+    agree: (a, b) => haversineMeters(a.location, b.location) <= tolerance,
     deviation: (a, b) => haversineMeters(a.location, b.location),
   };
 }
 
+export interface FactContext {
+  /** 계절마다 다른 영업시간을 고를 날짜. */
+  date?: string;
+  currency?: string;
+  now?: number;
+}
+
+const wikiUrl = (lang: "ko" | "en", title: string) =>
+  `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`;
+
 /**
- * POI 후보를 VerifiedFact 로 구성. 각 후보의 1차 출처(origin)를 정직하게 표기하고,
- * 반대 출처(OSM↔Wikipedia)가 100m 내에 있으면 독립 교차검증으로 medium 승격.
- * @param osmPoints Overpass 로 확인된 지점들(위키 후보의 교차검증용)
- * @param wiki      Wikipedia 문서들(OSM 후보의 교차검증용)
+ * 관광지 후보 → VerifiedFact. 출처마다 '같은 장소'로 확인된 것만 관측으로 넣는다: 위키데이터 번호가
+ * 같거나, 이름이 같고 좌표가 가까워야 한다. 근처에 다른 무언가가 있다는 것은 확인이 아니다.
  */
-export function buildPoiFacts(
-  seeds: PoiSeed[],
-  osmPoints: GeoPoint[],
-  wiki: WikiArticle[],
-  now: number = Date.now(),
-): VerifiedFact<Poi>[] {
-  const iso = new Date(now).toISOString();
-  const cmp = placeComparator<Poi>();
+export function buildPoiFacts(seeds: PoiSeed[], ctx: FactContext = {}): VerifiedFact<Poi>[] {
+  const iso = new Date(ctx.now ?? Date.now()).toISOString();
   return seeds.map((seed) => {
+    const info = practicalInfo(seed.tags, seed.voyage, ctx.date, ctx.currency);
     const poi: Poi = {
       name: seed.name,
       ...(seed.name_en ? { name_en: seed.name_en } : {}),
       ...(seed.name_ko ? { name_ko: seed.name_ko } : {}),
       location: seed.location,
-      ...(seed.opening_hours ? { opening_hours: seed.opening_hours } : {}),
-      ...(seed.admission_fee_local !== undefined ? { admission_fee_local: seed.admission_fee_local } : {}),
+      ...(info.hours ? { opening_hours: info.hours } : {}),
+      ...(info.fee !== undefined ? { admission_fee_local: info.fee } : {}),
       ...(seed.categories ? { categories: seed.categories } : {}),
       time_pref: timePrefFromCategories(seed.categories),
       ...(seed.description ? { description: seed.description } : {}),
       ...(seed.on_osm !== undefined ? { on_osm: seed.on_osm } : {}),
-      ...(seed.all_day ? { all_day: seed.all_day } : {}),
+      ...(seed.all_day ? { all_day: true } : {}),
+      ...(seed.wikidata ? { wikidata: seed.wikidata } : {}),
+      details: info.details,
     };
-    const origin = seed.origin ?? "osm";
-    const primary = origin === "wiki" ? WIKI_SOURCE : OSM_SOURCE;
-    const obs: Observation<Poi>[] = [
-      { value: poi, source: { ...primary, retrieved_at: iso }, pass: 1 },
-    ];
-
-    // 반대 출처로 교차검증(독립 도메인 → 일치 시 medium)
-    if (origin === "osm") {
-      const w = nearestWiki(wiki, seed.location);
-      if (w) obs.push({ value: { name: seed.name, location: w.location }, source: { ...WIKI_SOURCE, retrieved_at: iso }, pass: 2 });
-    } else {
-      const p = nearestPoint(osmPoints, seed.location);
-      if (p) obs.push({ value: { name: seed.name, location: p }, source: { ...OSM_SOURCE, retrieved_at: iso }, pass: 2 });
+    const obs: Observation<Poi>[] = [];
+    const see = (source: Omit<Source, "retrieved_at">, location: GeoPoint) =>
+      obs.push({ value: { ...poi, location }, source: { ...source, retrieved_at: iso }, pass: obs.length === 0 ? 1 : 2 });
+    if (seed.origin === "wiki") {
+      const title = seed.title_ko ?? seed.title_en;
+      if (title) see({ ...WIKI_SOURCE, url: wikiUrl(seed.title_ko ? "ko" : "en", title) }, seed.location);
+      else if (!seed.voyage) see(WIKI_SOURCE, seed.location);
     }
-    return verify<Poi>(obs, { comparator: cmp, tolerance: TOLERANCE.geo_distance_m });
+    if (seed.origin !== "wiki" || seed.osm_location) {
+      see({ ...OSM_SOURCE, url: osmUrl(seed.osm_location ?? seed.location) }, seed.osm_location ?? seed.location);
+    }
+    if (seed.voyage) {
+      see(
+        { name: "Wikivoyage 여행 안내", url: info.details.guide_url ?? voyageUrl(seed.voyage), tier: 2 },
+        seed.voyage.location ?? seed.location,
+      );
+    }
+    const tolerance = seed.wikidata ? 600 : 400;
+    return verify<Poi>(obs, { comparator: placeComparator(tolerance), tolerance });
   });
 }
 
-function nearestPoint(points: GeoPoint[], at: GeoPoint): GeoPoint | null {
-  let best: GeoPoint | null = null;
-  let bestD: number = TOLERANCE.geo_distance_m;
-  for (const p of points) {
-    const d = haversineMeters(p, at);
-    if (d <= bestD) {
-      bestD = d;
-      best = p;
-    }
-  }
-  return best;
+const osmUrl = (at: GeoPoint) => `https://www.openstreetmap.org/?mlat=${at.lat}&mlon=${at.lng}#map=18/${at.lat}/${at.lng}`;
+const voyageUrl = (v: VoyageListing) => `https://en.wikivoyage.org/wiki/${encodeURIComponent(v.page.replace(/ /g, "_"))}`;
+
+/** 여행 안내에 실린 식당을 지도 식당과 이름·위치로 짝짓는다. */
+export function attachVoyageFood(seeds: RestaurantSeed[], listings: VoyageListing[]): RestaurantSeed[] {
+  const eats = listings.filter((v) => v.type === "eat" && v.location);
+  return seeds.map((s) => {
+    const v = eats.find(
+      (e) => haversineMeters(e.location!, s.location) <= 300 && sameName([e.name, e.alt], [s.name, s.name_en, s.name_ko]),
+    );
+    return v ? { ...s, voyage: v } : s;
+  });
 }
 
-/** 식당은 대개 Wikipedia 에 없으므로 OSM 단일 출처(low, 표시됨)로 구성. */
-export function buildRestaurantFacts(
-  seeds: RestaurantSeed[],
-  now: number = Date.now(),
-): VerifiedFact<Restaurant>[] {
-  const iso = new Date(now).toISOString();
-  const cmp = placeComparator<Restaurant>();
+/** 식당: 지도 정보에 여행 안내가 겹치면 두 출처로 센다. */
+export function buildRestaurantFacts(seeds: RestaurantSeed[], ctx: FactContext = {}): VerifiedFact<Restaurant>[] {
+  const iso = new Date(ctx.now ?? Date.now()).toISOString();
   return seeds.map((seed) => {
+    const info = practicalInfo(seed.tags, seed.voyage, ctx.date, ctx.currency);
     const r: Restaurant = {
       name: seed.name,
       ...(seed.name_en ? { name_en: seed.name_en } : {}),
       ...(seed.name_ko ? { name_ko: seed.name_ko } : {}),
       location: seed.location,
-      ...(seed.opening_hours ? { opening_hours: seed.opening_hours } : {}),
+      ...(info.hours ? { opening_hours: info.hours } : {}),
       ...(seed.price_level !== undefined ? { price_level: seed.price_level } : {}),
       ...(seed.cuisine ? { cuisine: seed.cuisine } : {}),
+      details: info.details,
     };
-    return verify<Restaurant>(
-      [{ value: r, source: { ...OSM_SOURCE, retrieved_at: iso }, pass: 1 }],
-      { comparator: cmp, tolerance: TOLERANCE.geo_distance_m },
-    );
+    const obs: Observation<Restaurant>[] = [
+      { value: r, source: { ...OSM_SOURCE, url: osmUrl(seed.location), retrieved_at: iso }, pass: 1 },
+    ];
+    if (seed.voyage) {
+      obs.push({
+        value: r,
+        source: { name: "Wikivoyage 여행 안내", url: voyageUrl(seed.voyage), tier: 2, retrieved_at: iso },
+        pass: 2,
+      });
+    }
+    return verify<Restaurant>(obs, { comparator: placeComparator(400), tolerance: 400 });
   });
 }
 
 /** 숙소는 대개 Wikipedia 에 없으므로 OSM 단일 출처(low, 표시됨)로 구성. */
 export function buildHotelFacts(seeds: HotelSeed[], now: number = Date.now()): VerifiedFact<Hotel>[] {
   const iso = new Date(now).toISOString();
-  const cmp = placeComparator<Hotel>();
+  const cmp = placeComparator<Hotel>(TOLERANCE.geo_distance_m);
   return seeds.map((seed) => {
     const h: Hotel = {
       name: seed.name,
@@ -175,17 +208,4 @@ export function buildHotelFacts(seeds: HotelSeed[], now: number = Date.now()): V
       { comparator: cmp, tolerance: TOLERANCE.geo_distance_m },
     );
   });
-}
-
-function nearestWiki(wiki: WikiArticle[], at: GeoPoint): WikiArticle | null {
-  let best: WikiArticle | null = null;
-  let bestD: number = TOLERANCE.geo_distance_m;
-  for (const w of wiki) {
-    const d = haversineMeters(w.location, at);
-    if (d <= bestD) {
-      bestD = d;
-      best = w;
-    }
-  }
-  return best;
 }

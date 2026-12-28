@@ -1,5 +1,4 @@
 import type { Poi, Restaurant } from "@/core/types/domains";
-import type { Confidence } from "@/core/types/confidence";
 import { BUCKET_LABEL, type Bucket } from "@/agents/poi-select";
 
 /**
@@ -119,38 +118,23 @@ export function popularMenu(cuisine?: string): string {
   return "";
 }
 
-/** POI/식당 추천 사유 한 줄. */
-export function recommendReason(
-  value: Poi | Restaurant | null,
-  kind: "poi" | "food",
-  confidence: Confidence,
-): string {
-  if (!value) return "";
-  if (kind === "food") {
-    const r = value as Restaurant;
-    const dishes = cuisineDishes(r.cuisine);
-    const parts: string[] = [];
-    if (dishes) parts.push(`${dishes} 전문`);
-    if (r.price_level) parts.push(PRICE_LABEL[r.price_level] ?? "");
-    return parts.filter(Boolean).join(" · ") || "현지에서 찾은 식당";
-  }
-  const p = value as Poi;
-  const cats = (p.categories ?? [])
-    .map((c) => BUCKET_LABEL[c as Bucket])
-    .filter(Boolean);
-  const hints: string[] = [];
-  if (p.all_day) hints.push("🎢 종일 코스");
-  if (p.time_pref === "evening") hints.push("🌆 저녁 야경 추천");
-  else if (p.time_pref === "morning") hints.push("🌅 오전 방문 추천");
-  if (confidence !== "low") hints.push("독립 출처 교차검증");
+/** 식당 한 줄 소개: 요리 종류와 가격대. */
+export function foodReason(r: Restaurant): string {
+  const dishes = cuisineDishes(r.cuisine);
+  return [dishes, r.price_level ? PRICE_LABEL[r.price_level] : ""].filter(Boolean).join(" · ");
+}
 
-  // Wikipedia 설명이 있으면 그것을 '왜 추천하는지'의 근거로 사용(§0 실제 출처)
-  if (p.description) {
-    const tag = cats.length ? `[${cats.join("·")}] ` : "";
-    return `${tag}${p.description}${hints.length ? ` · ${hints.join(" · ")}` : ""}`;
-  }
-  const base = cats.length ? `${cats.join("·")} 명소` : "가볼 만한 곳";
-  return [base, ...hints].join(" · ");
+/** 장소 종류 표시(역사·전망 등). */
+export function categoryLabels(p: Poi): string[] {
+  return (p.categories ?? []).map((c) => BUCKET_LABEL[c as Bucket]).filter(Boolean).slice(0, 2);
+}
+
+/** 실제로 잡힌 시각에 맞는 안내만 준다. 낮에 넣고 야경을 권하는 일이 없게 한다. */
+export function slotHint(p: Poi, start: string): string | null {
+  if (p.all_day) return "종일 코스";
+  if (p.time_pref === "evening") return start >= "16:30" ? "야경 시간에 맞췄어요" : null;
+  if (p.time_pref === "morning") return start < "11:00" ? "붐비기 전 오전에 넣었어요" : null;
+  return null;
 }
 
 /**

@@ -2,6 +2,7 @@ import "server-only";
 import type { GeoPoint } from "@/core/types/domains";
 import type { PoiSeed, RestaurantSeed, HotelSeed, WikiArticle } from "../poi-build";
 import { classifyTags, notableFromTags } from "../poi-select";
+import type { OsmTags } from "../place-details";
 import { fetchJson } from "@/lib/http";
 
 interface OverpassEl {
@@ -12,6 +13,8 @@ interface OverpassEl {
 }
 interface OverpassResp {
   elements: OverpassEl[];
+  /** 시간 초과 등 오류가 나면 채워진다. */
+  remark?: string;
 }
 
 const PRICE_MAP: Record<string, 1 | 2 | 3 | 4> = {
@@ -33,9 +36,11 @@ const CHAIN_RE =
   /pizza\s*hut|必胜客|hooters|\bkfc\b|케이에프씨|肯德基|맥도날드|mcdonald|麦当劳|マクドナルド|버거킹|burger\s*king|汉堡王|subway|서브웨이|saizeriya|サイゼリヤ|萨莉亚|롯데리아|lotteria|모스버거|mos\s*burger|吉野家|yoshinoya|すき家|sukiya|松屋|matsuya|domino|도미노|papa\s*john|taco\s*bell|타코벨|wendy|denny'?s|デニーズ|ガスト|\bgusto\b|王将|ohsho|ちゃお|\bbabbi\b|텐카이핀|텐카|천가|くら寿司|kura\s*sushi|스시로|sushiro|はま寿司|hama\s*sushi/i;
 
 function names(tags: Record<string, string>): Pick<PoiSeed, "name" | "name_en" | "name_ko"> {
-  const local = tags["name"];
-  const en = tags["name:en"];
-  const ko = tags["name:ko"];
+  // 이름이 "A;B" 처럼 여러 개면 첫 번째만 쓴다
+  const first = (k: string) => tags[k]?.split(";")[0]?.trim() || undefined;
+  const local = first("name");
+  const en = first("name:en");
+  const ko = first("name:ko");
   const name = local ?? en ?? ko ?? "";
   return {
     name,
@@ -45,34 +50,60 @@ function names(tags: Record<string, string>): Pick<PoiSeed, "name" | "name_en" |
 }
 
 /**
- * 관광지 발굴 — 명소/박물관/성/사찰/공원/전망대 등 폭넓게. 한 번의 Overpass 쿼리로
- * 이름(현지/영/한)·좌표·카테고리·유명도(위키데이터)를 받는다.
+ * 관광지 발굴 — 명소/박물관/성/전망대. 결과 개수 제한에 걸리면 유명도와 무관하게 잘리므로
+ * 위키데이터에 등재된 곳만 먼저 받고, 적으면 등재되지 않은 곳까지 넓힌다.
  */
-export async function discoverPois(center: GeoPoint, radius = 9000, limit = 60): Promise<PoiSeed[]> {
-  const filters = [
-    `nwr["tourism"~"attraction|museum|viewpoint|gallery|zoo|theme_park|aquarium"]["name"]`,
-    `nwr["historic"~"castle|monument|memorial|ruins|archaeological_site|temple|shrine"]["name"]`,
-    `nwr["leisure"~"park|garden"]["name"]["wikidata"]`,
-    `nwr["amenity"="place_of_worship"]["name"]["wikidata"]`,
-  ];
-  const els = await overpassUnion(filters, center, radius, limit);
-  return els.flatMap((el) => {
-    const loc = coord(el);
-    const tags = el.tags ?? {};
-    const nm = names(tags);
-    if (!loc || !nm.name) return [];
-    const oh = tags["opening_hours"];
-    const fee = tags["fee"];
-    const seed: PoiSeed = {
+export async function discoverPois(center: GeoPoint, radius = 12_000): Promise<PoiSeed[]> {
+  const tourism = `nwr["tourism"~"^(attraction|museum|viewpoint|gallery|zoo|theme_park|aquarium)$"]["name"]`;
+  const historic = `nwr["historic"~"^(castle|monument|ruins|archaeological_site|temple|shrine)$"]["name"]`;
+  const listed = await overpassUnion(
+    [
+      `${tourism}["wikidata"]`,
+      `${historic}["wikidata"]`,
+    ].map((f) => around(f, center, radius)),
+    1500,
+  );
+  if (!listed) return [];
+  const more = listed.length >= 20 ? [] : ((await overpassUnion([around(tourism, center, radius)], 200)) ?? []);
+  const els = [...listed, ...more];
+  return els.flatMap(toPoiSeed);
+}
+
+/** 위키데이터 번호로 지도에서 같은 장소를 찾는다(영업시간·요금·연락처·현지 이름). */
+export async function osmByWikidata(ids: string[], center: GeoPoint): Promise<PoiSeed[]> {
+  const safe = ids.filter((id) => /^Q\d+$/.test(id));
+  if (safe.length === 0) return [];
+  const els = await overpassUnion([around(`nwr["wikidata"~"^(${safe.join("|")})$"]["name"]`, center, 30_000)], 200);
+  return (els ?? []).flatMap(toPoiSeed);
+}
+
+/** 관광 표시·영업시간·연락처가 많은 요소일수록 그 장소의 대표 요소다. */
+export function tagRichness(tags: OsmTags | undefined): number {
+  if (!tags) return 0;
+  return (
+    (tags["tourism"] ? 3 : 0) +
+    (tags["opening_hours"] ? 2 : 0) +
+    (tags["website"] || tags["contact:website"] ? 1 : 0) +
+    (tags["fee"] || tags["charge"] ? 1 : 0) +
+    (tags["name:en"] ? 1 : 0)
+  );
+}
+
+function toPoiSeed(el: OverpassEl): PoiSeed[] {
+  const loc = coord(el);
+  const tags = el.tags ?? {};
+  const nm = names(tags);
+  if (!loc || !nm.name) return [];
+  return [
+    {
       ...nm,
       location: loc,
       categories: classifyTags(tags),
       notable: notableFromTags(tags),
-      ...(oh ? { opening_hours: [oh] } : {}),
-      ...(fee === "no" ? { admission_fee_local: 0 } : {}),
-    };
-    return [seed];
-  });
+      tags,
+      ...(/^Q\d+$/.test(tags["wikidata"] ?? "") ? { wikidata: tags["wikidata"]! } : {}),
+    },
+  ];
 }
 
 /**
@@ -80,10 +111,13 @@ export async function discoverPois(center: GeoPoint, radius = 9000, limit = 60):
  * 품질 신호(미쉐린·위키데이터 등재·요리종류·영업시간)로 점수화해 상위 맛집을
  * 먼저 돌려준다. 리뷰 API 는 무료가 없으므로 점수를 지어내지 않고(§0) OSM 이
  * 보유한 실제 태그만 근거로 삼는다.
+ *
+ * near(방문지 좌표)를 주면 그 주변에서 요리 종류와 영업시간이 적힌 식당만 찾는다.
  */
-export async function discoverRestaurants(center: GeoPoint, radius = 5000, limit = 60): Promise<RestaurantSeed[]> {
-  const els = await overpassUnion([`nwr["amenity"="restaurant"]["name"]`], center, radius, limit);
-  const seeds = els.flatMap((el) => {
+export async function discoverRestaurants(near: GeoPoint[], radius: number, detailed: boolean): Promise<RestaurantSeed[]> {
+  const f = `nwr["amenity"="restaurant"]["name"]${detailed ? `["cuisine"]["opening_hours"]` : ""}`;
+  const els = await overpassUnion(near.map((p) => around(f, p, radius)), 500);
+  const seeds = (els ?? []).flatMap((el) => {
     const loc = coord(el);
     const tags = el.tags ?? {};
     const nm = names(tags);
@@ -95,7 +129,6 @@ export async function discoverRestaurants(center: GeoPoint, radius = 5000, limit
     if (COFFEE_RE.test(nameText) || CHAIN_RE.test(nameText)) return []; // 커피·저가 체인 제외
     // 미개업/폐업/임시휴업 식당 제외
     if (NOT_OPEN_RE.test(nameText) || tags["opening_hours"] === "closed" || tags["disused"] === "yes") return [];
-    const oh = tags["opening_hours"];
     const price = tags["price"] ? PRICE_MAP[tags["price"]] : undefined;
     // 품질 신호(실제 OSM 태그)
     const michelin = Boolean(
@@ -110,7 +143,7 @@ export async function discoverRestaurants(center: GeoPoint, radius = 5000, limit
     const seed: RestaurantSeed = {
       ...nm,
       location: loc,
-      ...(oh ? { opening_hours: [oh] } : {}),
+      tags,
       ...(price ? { price_level: price } : {}),
       ...(cuisine ? { cuisine } : {}),
       ...(michelin ? { michelin: true } : {}),
@@ -125,13 +158,14 @@ export async function discoverRestaurants(center: GeoPoint, radius = 5000, limit
 }
 
 /** 식당 품질 점수 — OSM 실태그만 근거(리뷰 점수는 지어내지 않음). */
-function restaurantScore(s: RestaurantSeed): number {
+export function restaurantScore(s: RestaurantSeed): number {
   let score = 0;
   if (s.michelin) score += 6; // 미쉐린 표기
   if (s.notable) score += 5; // 위키데이터/위키백과 등재 = 유명 맛집
   if (s.cuisine) score += 2; // 요리종류 정보(정성적 충실도)
   if (s.established) score += 2; // 웹사이트·전화 등 = 자리 잡은 식당
-  if (s.opening_hours) score += 1;
+  if (s.tags?.["opening_hours"]) score += 1;
+  if (s.voyage) score += 4; // 여행 안내에 실린 곳
   if (s.price_level && s.price_level >= 3) score += 1; // 파인다이닝 소폭 우대
   if (s.branded) score -= 3; // 체인 브랜드 감점
   return score;
@@ -145,14 +179,12 @@ const LOVE_HOTEL_RE = /love\s*hotel|ラブホ|러브\s*호텔|レンタルルー
  * 리뷰·요금은 무료 API 가 없어 지어내지 않고(§0), 동선 근접도 + OSM 품질신호(성급/
  * 위키데이터)로만 랭킹한다. 실제 요금·리뷰는 예약 링크에서 확인.
  */
-export async function discoverHotels(center: GeoPoint, radius = 6000, limit = 60): Promise<HotelSeed[]> {
+export async function discoverHotels(center: GeoPoint, radius = 6000, limit = 200): Promise<HotelSeed[]> {
   const els = await overpassUnion(
-    [`nwr["tourism"~"^(hotel|hostel|guest_house)$"]["name"]`],
-    center,
-    radius,
+    [around(`nwr["tourism"~"^(hotel|hostel|guest_house)$"]["name"]`, center, radius)],
     limit,
   );
-  return els.flatMap((el) => {
+  return (els ?? []).flatMap((el) => {
     const loc = coord(el);
     const tags = el.tags ?? {};
     const nm = names(tags);
@@ -223,38 +255,34 @@ export async function wikiNearbyWide(center: GeoPoint): Promise<WikiArticle[]> {
   return merged;
 }
 
-/**
- * 여러 필터의 합집합(union) 쿼리를 올바르게 구성한다.
- * 각 필터에 (around) 와 세미콜론을 붙여야 유효한 Overpass QL 이 된다.
- */
-/** Overpass 공개 미러 — 하나가 막히면 다음으로 폴백(짧은 타임아웃). */
+const around = (filter: string, at: GeoPoint, radius: number) => `${filter}(around:${radius},${at.lat},${at.lng});`;
+
+/** Overpass 공개 서버들. 앞 서버가 늦으면 다음 서버에도 물어 먼저 온 답을 쓴다. */
 const OVERPASS_MIRRORS = [
   "https://overpass-api.de/api/interpreter",
+  "https://overpass.private.coffee/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter",
-  "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
 ];
+const HEDGE_MS = 2_500;
 
-async function overpassUnion(
-  filters: string[],
-  center: GeoPoint,
-  radius: number,
-  limit: number,
-): Promise<OverpassEl[]> {
-  const body = filters
-    .map((f) => `${f}(around:${radius},${center.lat},${center.lng});`)
-    .join("");
-  const q = `[out:json][timeout:12];(${body});out center ${limit};`;
-  const enc = encodeURIComponent(q);
-  for (const mirror of OVERPASS_MIRRORS) {
-    try {
-      // 짧은 타임아웃(7s) — Overpass 는 보강용이므로 느리면 즉시 폴백/포기
-      const data = await fetchJson<OverpassResp>(`${mirror}?data=${enc}`, { timeoutMs: 6_000 });
-      if (data.elements) return data.elements;
-    } catch {
-      // 다음 미러로 폴백
-    }
+/** 여러 조건의 합집합 조회. 모든 서버가 실패하면 null. */
+async function overpassUnion(statements: string[], limit: number): Promise<OverpassEl[] | null> {
+  const q = `[out:json][timeout:10];(${statements.join("")});out center tags ${limit};`;
+  const done = new AbortController();
+  const ask = async (mirror: string, i: number): Promise<OverpassEl[]> => {
+    await new Promise((r) => setTimeout(r, i * HEDGE_MS));
+    if (done.signal.aborted) throw new Error("already answered");
+    const data = await fetchJson<OverpassResp>(`${mirror}?data=${encodeURIComponent(q)}`, { timeoutMs: 9_000 });
+    if (!data.elements || (data.elements.length === 0 && data.remark)) throw new Error("overpass error");
+    return data.elements;
+  };
+  try {
+    return await Promise.any(OVERPASS_MIRRORS.map(ask));
+  } catch {
+    return null;
+  } finally {
+    done.abort();
   }
-  return [];
 }
 
 function coord(el: OverpassEl): GeoPoint | null {

@@ -47,16 +47,16 @@ describe("담은 장소 병합", () => {
     expect(pickedSpots([id, id, "nope", "marble-mountains"], "Osaka").map((s) => s.id)).toEqual([id]);
   });
 
-  it("담은 곳이 먼저 오고, 같은 곳으로 보이는 추천은 빠지며, 하루 상한까지만 채운다", () => {
+  it("담은 곳이 먼저 오고, 같은 곳으로 보이는 추천은 빠진다", () => {
     const [a, b, c] = osaka;
     const same = spotFact({ ...a!, name: "이름만 다른 같은 곳" });
     const far = spotFact({ ...b!, name: "추천1" });
     const over = spotFact({ ...c!, name: "추천2" });
-    expect(names(mergePicks([spotFact(a!)], [same, far, over], 1, 2))).toEqual([a!.name, "추천1"]);
+    expect(names(mergePicks([spotFact(a!)], [same, far, over]))).toEqual([a!.name, "추천1", "추천2"]);
   });
 
   it("담은 곳이 없으면 추천을 그대로 쓴다", () => {
     const found = [spotFact(osaka[0]!)];
-    expect(mergePicks([], found, 1)).toBe(found);
+    expect(mergePicks([], found)).toEqual(found);
   });
 });

@@ -1,19 +1,21 @@
 "use client";
-import type { Itinerary, ItineraryDay } from "@/core/types/itinerary";
+import type { Itinerary, ItineraryDay, ItineraryItem } from "@/core/types/itinerary";
 import type { VerifiedFact } from "@/core/types/verified-fact";
 import type { LatLng } from "@/lib/format";
 import { ConfidenceBadge } from "./ConfidenceBadge";
+import { PlaceInfo } from "./PlaceInfo";
 import {
   minutesLabel,
   weekdayKo,
+  googleMapsLeg,
   googleMapsPlaceAt,
   naverBlogSearch,
   displayName,
   searchName,
   bookingSearch,
 } from "@/lib/format";
-import { recommendReason, menuHint, localeMenu } from "@/lib/recommend";
-import type { Restaurant } from "@/core/types/domains";
+import { categoryLabels, foodReason, localeMenu, menuHint, slotHint } from "@/lib/recommend";
+import type { Poi, Restaurant } from "@/core/types/domains";
 import { cityKo } from "@/catalog";
 
 const MODE_KO: Record<string, string> = { walk: "도보", transit: "대중교통", car: "차량" };
@@ -55,89 +57,13 @@ export function Timeline({
               </li>
             )}
             {day.items.map((item, ii) => (
-              <li key={ii} className="px-4 py-3">
-                {item.travel_from_prev && item.travel_from_prev.minutes > 0 && (
-                  <div className="mb-1 text-xs opacity-60">
-                    ↓ {MODE_KO[item.travel_from_prev.mode] ?? item.travel_from_prev.mode} {minutesLabel(item.travel_from_prev.minutes)}
-                    {item.travel_from_prev.estimated ? " (추정)" : ""} · {item.travel_from_prev.source_name}
-                  </div>
-                )}
-                {(() => {
-                  const disp = displayName(item.place.value) || item.name;
-                  const sname = searchName(item.place.value) || item.name;
-                  const loc = item.place.value?.location;
-                  const mapHref = loc
-                    ? googleMapsPlaceAt(sname, { lat: loc.lat, lng: loc.lng })
-                    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(sname)}`;
-                  const reason = recommendReason(item.place.value, item.kind, item.place.confidence);
-                  const pick = item.place.value && "pick" in item.place.value ? item.place.value.pick : undefined;
-                  // 한국인 여행자 기준 추천 메뉴: 요리 종류 대표 메뉴 → 없으면 지역 명물
-                  const menu =
-                    item.kind === "food"
-                      ? menuHint(item.place.value as Restaurant | null) ?? localeMenu(day.city)
-                      : null;
-                  return (
-                    <>
-                    <div className="items-center justify-between gap-2 sm:flex">
-                      <div className="min-w-0">
-                        <span className="mr-2 text-sm tabular-nums opacity-70">
-                          {item.start}–{item.end}
-                        </span>
-                        <a
-                          href={mapHref}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="font-medium hover:underline"
-                          title="구글지도에서 보기(정확한 위치)"
-                        >
-                          {item.kind === "food" ? "🍽 " : "📍 "}
-                          {disp}
-                        </a>
-                        {pick && (
-                          <span
-                            className={`ml-2 rounded px-1.5 py-0.5 text-xs ${
-                              pick === "hot" ? "bg-hot-soft text-hot" : "bg-brand-soft text-brand"
-                            }`}
-                          >
-                            {pick === "hot" ? "요즘 뜨는 곳" : "전통 명소"}
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-1 flex shrink-0 items-center gap-2 sm:mt-0">
-                        <a
-                          href={naverBlogSearch(`${sname} ${cityKo(day.city)}`)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-xs opacity-60 hover:opacity-100"
-                          title="네이버 블로그 최신 후기"
-                        >
-                          후기
-                        </a>
-                        <button onClick={() => onSelect(item.place, disp)} title="출처·검증 보기">
-                          <ConfidenceBadge confidence={item.place.confidence} />
-                        </button>
-                      </div>
-                    </div>
-                    {reason && (
-                      <div className="mt-1 text-xs opacity-70">💡 {reason}</div>
-                    )}
-                    {item.kind === "food" && menu && (
-                      <div className="mt-0.5 text-xs opacity-70">
-                        🍜 한국인 추천 메뉴: {menu} ·{" "}
-                        <a
-                          href={naverBlogSearch(`${sname} ${day.city} 메뉴 추천`)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="underline"
-                        >
-                          메뉴 검색
-                        </a>
-                      </div>
-                    )}
-                    </>
-                  );
-                })()}
-              </li>
+              <Stop
+                key={ii}
+                item={item}
+                prev={day.items[ii - 1]}
+                day={day}
+                onSelect={onSelect}
+              />
             ))}
             {(() => {
               // 동선 마지막: 그날 방문지 중심(동선 중심) 근처 '실존' 호텔(OSM) 추천 + 요금검색
@@ -237,6 +163,133 @@ export function Timeline({
         </div>
       ))}
     </div>
+  );
+}
+
+const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+
+/** 일정 한 곳: 앞 장소에서 오는 길, 시각, 소개, 방문 정보, 확인한 출처. */
+function Stop({
+  item,
+  prev,
+  day,
+  onSelect,
+}: {
+  item: ItineraryItem;
+  prev: ItineraryItem | undefined;
+  day: ItineraryDay;
+  onSelect: (f: VerifiedFact<unknown>, title: string) => void;
+}) {
+  const v = item.place.value;
+  if (!v) return null;
+  const poi = item.kind === "poi" ? (v as Poi) : null;
+  const food = item.kind === "food" ? (v as Restaurant) : null;
+  const leg = item.travel_from_prev;
+  const from = prev?.place.value?.location;
+  const free = prev && leg ? toMin(item.start) - toMin(prev.end) - leg.minutes : 0;
+  const title = v.name_ko || v.name_en || v.name;
+  const subtitle = [v.name_en, v.name].filter((n, i, all) => n && n !== title && all.indexOf(n) === i).join(" · ");
+  const sname = searchName(v) || item.name;
+  const hint = poi && slotHint(poi, item.start);
+  const intro = poi?.description;
+  const menu = food && (menuHint(food) ?? localeMenu(day.city));
+  const seen = [...new Set(item.place.sources.map((s) => s.name))].join(", ");
+  const d = v.details ?? {};
+  return (
+    <li className="px-4 py-4">
+      {free >= 45 && (
+        <p className="mb-3 rounded bg-brand-soft px-3 py-2 text-sm text-brand">
+          자유 시간 {minutesLabel(free)}. 근처를 둘러보거나 카페에서 쉬어 가세요.
+        </p>
+      )}
+      {leg && leg.minutes > 0 && (
+        <p className="mb-2 text-sm text-muted">
+          ↓ {MODE_KO[leg.mode] ?? leg.mode} 약 {minutesLabel(leg.minutes)}
+          {leg.estimated ? " (거리로 추정)" : ""}
+          {from && (
+            <a
+              href={googleMapsLeg(from, v.location, leg.mode)}
+              target="_blank"
+              rel="noreferrer"
+              className="ml-2 text-brand underline"
+            >
+              길찾기
+            </a>
+          )}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+        <span className="tabular-nums text-muted">
+          {item.start}~{item.end}
+        </span>
+        {food && <span className="text-muted">{item.start < "16:00" ? "점심" : "저녁"}</span>}
+        {poi?.pick && (
+          <span
+            className={`rounded px-1.5 py-0.5 text-xs ${
+              poi.pick === "hot" ? "bg-hot-soft text-hot" : "bg-brand-soft text-brand"
+            }`}
+          >
+            {poi.pick === "hot" ? "요즘 뜨는 곳" : "전통 명소"}
+          </span>
+        )}
+        {hint && <span className="text-xs text-brand">{hint}</span>}
+      </div>
+      <a
+        href={googleMapsPlaceAt(sname, v.location)}
+        target="_blank"
+        rel="noreferrer"
+        className="mt-0.5 block font-bold hover:underline"
+        title="구글지도에서 보기(정확한 위치)"
+      >
+        {food ? "🍽 " : "📍 "}
+        {title}
+      </a>
+      {subtitle && <p className="text-xs text-muted">{subtitle}</p>}
+
+      {intro ? (
+        <p className="mt-2 text-sm leading-relaxed">{intro}</p>
+      ) : (
+        poi && categoryLabels(poi).length > 0 && <p className="mt-2 text-sm">{categoryLabels(poi).join("·")} 명소</p>
+      )}
+      {poi?.tip && <p className="mt-1 text-sm">💡 {poi.tip}</p>}
+      {food && foodReason(food) && <p className="mt-2 text-sm">{foodReason(food)}</p>}
+      {menu && <p className="text-sm text-muted">이런 메뉴가 대표적이에요: {menu}</p>}
+
+      <PlaceInfo place={v} weekday={day.weekday} kind={item.kind} />
+
+      {(d.guide || d.directions) && (
+        <details className="mt-2 text-sm">
+          <summary className="cursor-pointer text-muted">여행 안내 더 보기 (영문)</summary>
+          <div className="mt-1 space-y-1 leading-relaxed" lang="en">
+            {d.guide && <p>{d.guide}</p>}
+            {d.directions && <p>Getting there: {d.directions}</p>}
+            {d.guide_url && (
+              <a href={d.guide_url} target="_blank" rel="noreferrer" className="text-brand underline">
+                Wikivoyage
+              </a>
+            )}
+          </div>
+        </details>
+      )}
+
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+        <button onClick={() => onSelect(item.place, displayName(v))} title="출처·검증 보기" className="text-left">
+          <ConfidenceBadge
+            confidence={item.place.confidence}
+            label={`${item.place.verification.agree_count}곳에서 확인`}
+          />{" "}
+          {seen}
+        </button>
+        <a
+          href={naverBlogSearch(`${sname} ${cityKo(day.city)}`)}
+          target="_blank"
+          rel="noreferrer"
+          className="underline"
+        >
+          네이버 후기 검색
+        </a>
+      </div>
+    </li>
   );
 }
 
