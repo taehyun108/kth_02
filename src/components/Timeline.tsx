@@ -14,7 +14,8 @@ import {
   searchName,
   bookingSearch,
 } from "@/lib/format";
-import { categoryLabels, foodReason, localeMenu, menuHint, slotHint } from "@/lib/recommend";
+import { categoryLabels, foodReason, slotHint } from "@/lib/recommend";
+import { signatureDishes, type Signature } from "@/lib/dishes";
 import type { Poi, Restaurant } from "@/core/types/domains";
 import { cityKo } from "@/catalog";
 
@@ -192,7 +193,7 @@ function Stop({
   const sname = searchName(v) || item.name;
   const hint = poi && slotHint(poi, item.start);
   const intro = poi?.description;
-  const menu = food && (menuHint(food) ?? localeMenu(day.city));
+  const menu = food && signatureDishes(food, day.city);
   const seen = [...new Set(item.place.sources.map((s) => s.name))].join(", ");
   const d = v.details ?? {};
   return (
@@ -277,7 +278,7 @@ function Stop({
       )}
       {poi?.tip && <p className="mt-1 text-sm">💡 {poi.tip}</p>}
       {food && foodReason(food) && <p className="mt-2 text-sm">{foodReason(food)}</p>}
-      {menu && <p className="text-sm text-muted">이런 메뉴가 대표적이에요: {menu}</p>}
+      {menu && <DishPhotos menu={menu} city={cityKo(day.city)} />}
 
       <PlaceInfo place={v} weekday={day.weekday} kind={item.kind} mapUrl={googleMapsPlaceAt(sname, v.location)} />
 
@@ -314,6 +315,54 @@ function Stop({
         </a>
       </div>
     </li>
+  );
+}
+
+const MENU_TITLE: Record<Signature["basis"], (city: string) => string> = {
+  cuisine: () => "이런 식당의 대표 메뉴",
+  city: (city) => `${city}에서 많이 찾는 음식`,
+  country: () => "현지 대표 음식",
+};
+
+/** 대표 메뉴 사진. 식당 사진이 아니라 음식 예시임을 밝힌다. */
+function DishPhotos({ menu, city }: { menu: Signature; city: string }) {
+  return (
+    <div className="mt-3">
+      <p className="text-sm font-medium">{MENU_TITLE[menu.basis](city)}</p>
+      <ul className="mt-1.5 grid grid-cols-3 gap-2 sm:max-w-md">
+        {menu.dishes.map((d) => (
+          <li key={d.name} className="min-w-0 text-sm">
+            {d.photo && (
+              // eslint-disable-next-line @next/next/no-img-element -- 위키미디어가 크기를 맞춰 주는 사진
+              <img
+                src={d.photo.url}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className="mb-1 aspect-square w-full rounded-lg bg-black/5 object-cover"
+                onError={(e) => e.currentTarget.setAttribute("hidden", "")}
+              />
+            )}
+            {d.name}
+          </li>
+        ))}
+      </ul>
+      <details className="mt-1 text-xs text-muted">
+        <summary className="cursor-pointer">음식 예시 사진이며 이 식당의 사진이 아니에요 (사진 출처)</summary>
+        <ul className="mt-1 space-y-0.5">
+          {menu.dishes.map(
+            (d) =>
+              d.photo && (
+                <li key={d.name}>
+                  <a href={d.photo.page} target="_blank" rel="noreferrer" className="underline">
+                    {d.name}: {[d.photo.credit, d.photo.license].filter(Boolean).join(", ")}
+                  </a>
+                </li>
+              ),
+          )}
+        </ul>
+      </details>
+    </div>
   );
 }
 
