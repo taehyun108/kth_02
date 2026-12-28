@@ -265,6 +265,8 @@ function Stop({
           {/* eslint-disable-next-line @next/next/no-img-element -- 위키미디어가 크기를 맞춰 주는 사진 */}
           <img
             src={v.photo.url}
+            srcSet={`${thumb(v.photo.url, 500)} 500w, ${v.photo.url} 960w`}
+            sizes="(min-width: 640px) 28rem, 90vw"
             alt={title}
             loading="lazy"
             decoding="async"
@@ -341,6 +343,9 @@ function Stop({
   );
 }
 
+/** 위키미디어 사진 주소를 정해진 다른 너비로 바꾼다. 원본이 작아 줄임 주소가 아닌 사진은 그대로 둔다. */
+const thumb = (url: string, width: 330 | 500) => url.replace(/\/\d+px-(?=[^/]+$)/, `/${width}px-`);
+
 const MENU_TITLE: Record<Signature["basis"], (city: string) => string> = {
   cuisine: () => "이런 식당의 대표 메뉴",
   city: (city) => `${city}에서 많이 찾는 음식`,
@@ -358,7 +363,7 @@ function DishPhotos({ menu, city, countryCode }: { menu: Signature; city: string
             {d.photo && (
               // eslint-disable-next-line @next/next/no-img-element -- 위키미디어가 크기를 맞춰 주는 사진
               <img
-                src={d.photo.url}
+                src={thumb(d.photo.url, 330)}
                 alt=""
                 loading="lazy"
                 decoding="async"

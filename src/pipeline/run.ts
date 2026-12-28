@@ -21,7 +21,7 @@ import { flightWindow } from "@/planner/flight-window";
 import { estimateBudget } from "@/planner/budget";
 import { planTransfers, type CityNode } from "@/agents/transfer-agent";
 import { dayCount, allocateNights } from "@/agents/schema";
-import { mergePicks, pickedSpots, spotFact } from "@/catalog";
+import { mergePicks, pickedSpots, spotFact } from "@/catalog/picks";
 
 /**
  * 파이프라인 의존성. 수집 에이전트는 내부에서 verifier 를 거쳐 VerifiedFact 를

@@ -51,7 +51,7 @@ async function fetchForecast({ center, start_date, end_date }: WeatherArgs): Pro
     `https://api.open-meteo.com/v1/forecast?latitude=${center.lat}&longitude=${center.lng}` +
     `&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max` +
     `&forecast_days=${FORECAST_DAYS}&timezone=auto`;
-  const data = await fetchJson<OpenMeteoResp>(url, { timeoutMs: FORECAST_TIMEOUT_MS });
+  const data = await fetchJson<OpenMeteoResp>(url, { timeoutMs: FORECAST_TIMEOUT_MS, cacheSec: 3_600 });
   return toForecastObs(data).filter((o) => o.value.date >= start_date && o.value.date <= end_date);
 }
 
@@ -76,7 +76,7 @@ async function fetchClimatology(center: GeoPoint, dates: string[]): Promise<Obse
         `https://archive-api.open-meteo.com/v1/archive?latitude=${center.lat}&longitude=${center.lng}` +
           `&start_date=${toISODate(w.start)}&end_date=${toISODate(w.end)}` +
           `&daily=temperature_2m_max,temperature_2m_min&timezone=auto`,
-        { timeoutMs: ARCHIVE_TIMEOUT_MS },
+        { timeoutMs: ARCHIVE_TIMEOUT_MS, cacheSec: 30 * 86_400 },
       ),
     ),
   );
