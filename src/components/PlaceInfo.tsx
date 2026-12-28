@@ -1,7 +1,8 @@
 import type { CurrencyInfo, Poi, Restaurant } from "@/core/types/domains";
 import { closedDaysKo, hoursLabel, koreanHours } from "@/lib/opening-hours";
 import { hasKorean, translateLink } from "@/lib/korean";
-import { admissionGuess, koreanPrice, levelPrice, localRange, rangeLabel, type Range } from "@/lib/price";
+import { ADMISSIONS_CHECKED_AT, knownAdmission } from "@/catalog/admissions";
+import { admissionGuess, admissionLabel, hasNoTicket, koreanPrice, levelPrice, localRange, rangeLabel, type Range } from "@/lib/price";
 
 /** 방문 정보: 그날 영업시간, 요금, 공식 사이트, 전화. 값마다 출처를 적고, 없는 값은 확인할 곳으로 잇는다. */
 export function PlaceInfo({
@@ -104,6 +105,25 @@ function Price({
   meal: Range | null;
 }) {
   const d = place.details ?? {};
+  const poi = kind === "poi" ? (place as Poi) : null;
+  const known = poi ? knownAdmission(poi, cc) : null;
+  if (known) {
+    const { amount, krw } = admissionLabel(known, cc!, fx);
+    return (
+      <>
+        <span className="tabular-nums">{amount}</span>
+        {krw && <span className="text-muted tabular-nums"> ({krw})</span>}
+        {known.note && <span className="block text-xs text-muted">{known.note}</span>}
+        <span className="block text-xs text-muted">
+          어른 1인,{" "}
+          <a href={known.source.url} target="_blank" rel="noreferrer" className="text-brand underline">
+            {known.source.name}
+          </a>{" "}
+          ({ADMISSIONS_CHECKED_AT.slice(0, 7).replace("-", "년 ")}월 확인)
+        </span>
+      </>
+    );
+  }
   const listed = d.price && d.price !== "유료" ? koreanPrice(d.price, fx) : null;
   if (listed && (listed.amount || listed.notes.length > 0)) {
     return (
@@ -120,20 +140,13 @@ function Price({
       </>
     );
   }
-  const poi = kind === "poi" ? (place as Poi) : null;
+  if (poi && d.price !== "유료" && hasNoTicket(poi)) return <>입장료 없음</>;
   const guess = poi ? admissionGuess(poi, cc) : null;
   const range: Range | null = poi ? (guess ? [guess, guess] : null) : (levelPrice(place as Restaurant, cc) ?? meal);
-  if (poi && guess === 0 && d.price !== "유료") {
-    return (
-      <>
-        대개 무료 <span className="text-xs text-muted">장소 종류로 본 추정</span>
-      </>
-    );
-  }
   if (!range) {
     return (
       <>
-        {d.price === "유료" && "유료, "}
+        {d.price === "유료" ? "유료, " : poi ? "요금을 찾지 못했어요. " : ""}
         <Elsewhere site={site} mapUrl={mapUrl} />
       </>
     );
@@ -142,12 +155,12 @@ function Price({
   return (
     <>
       <span className="tabular-nums">
-        {poi ? "" : "1인 "}
+        {poi ? "추정 " : "1인 "}
         {rangeLabel(range)}
         {local && <span className="text-muted"> ({local})</span>}
       </span>
       <span className="block text-xs text-muted">
-        {poi ? "시설 종류와" : "음식 종류와"} 나라 물가로 어림한 값이에요.{" "}
+        {poi ? "실제 요금을 찾지 못해 시설 종류와" : "음식 종류와"} 나라 물가로 어림한 값이에요.{" "}
         <a href={site ?? mapUrl} target="_blank" rel="noreferrer" className="text-brand underline">
           {poi ? "실제 요금 확인" : "실제 메뉴판 확인"}
         </a>

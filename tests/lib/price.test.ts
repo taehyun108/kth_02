@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { admissionGuess, dishPrice, koreanPrice, localRange, rangeLabel } from "@/lib/price";
+import { knownAdmission } from "@/catalog/admissions";
+import { admissionGuess, admissionLabel, hasNoTicket, dishPrice, koreanPrice, localRange, rangeLabel } from "@/lib/price";
 import { kindFromName } from "@/lib/korean";
 import { closedDaysKo } from "@/lib/opening-hours";
 import { countryOf } from "@/catalog";
@@ -42,7 +43,7 @@ describe("어림값", () => {
 
   it("입장료는 종류가 분명한 곳만 어림한다", () => {
     expect(admissionGuess(poi("City Museum"), "ES")).toBeGreaterThan(0);
-    expect(admissionGuess(poi("황성공원"), "KR")).toBe(0);
+    expect(admissionGuess(poi("황성공원"), "KR")).toBeNull(); // 공원은 유료인 곳도 있어 무료라고 짐작하지 않는다
     expect(admissionGuess(poi("Barcelona Cathedral"), "ES")).toBeNull();
   });
 });
@@ -56,4 +57,25 @@ it("영어 이름의 종류와 휴무일", () => {
 
 it("상세 안내가 있는 여행지도 나라를 안다", () => {
   expect(["Tokyo", "Jeju City", "Barcelona"].map(countryOf)).toEqual(["JP", "KR", "ES"]);
+});
+
+describe("확인한 입장료", () => {
+  const at = { lat: 0, lng: 0 };
+  it("이름과 나라가 같은 곳만 답한다", () => {
+    expect(knownAdmission({ name: "Park Güell" }, "ES")?.amount).toBe(18);
+    expect(knownAdmission({ name: "x", name_ko: "구엘 공원" }, "ES")?.amount).toBe(18);
+    expect(knownAdmission({ name: "Park Güell" }, "FR")).toBeNull();
+    expect(knownAdmission({ name: "Barcelona Cathedral Museum" }, "ES")).toBeNull();
+  });
+  it("현지 돈과 원화를 함께 적는다", () => {
+    const fee = knownAdmission({ name: "Park Güell" }, "ES")!;
+    expect(admissionLabel(fee, "ES", eur)).toEqual({ amount: "18유로", krw: expect.stringMatching(/^약 [\d,]+원$/) });
+    expect(admissionLabel(knownAdmission({ name: "성산일출봉" }, "KR")!, "KR", null)).toEqual({ amount: "5,000원", krw: "" });
+  });
+  it("표를 받지 않는 곳만 입장료가 없다고 한다", () => {
+    expect(hasNoTicket({ name: "La Boqueria", location: at })).toBe(true);
+    expect(hasNoTicket({ name: "Dihua Street", location: at })).toBe(true);
+    expect(hasNoTicket({ name: "Parc Güell", name_ko: "구엘 공원", location: at })).toBe(false);
+    expect(hasNoTicket({ name: "Tower Bridge", location: at })).toBe(false);
+  });
 });

@@ -10,6 +10,7 @@ import type { TravelParty } from "@/agents/types";
 import { totalTravelers } from "@/agents/types";
 import { verified } from "@/core/factory/make-fact";
 import { isRenderable, hasSourcedValue } from "@/core/types/verified-fact";
+import { knownAdmission } from "@/catalog/admissions";
 import { admissionGuess } from "@/lib/price";
 import { BUDGET_ASSUMPTIONS, BUDGET_ASSUMPTIONS_MIN } from "./budget-rules";
 
@@ -141,7 +142,8 @@ export function estimateBudget(input: BudgetInput): BudgetEstimate {
   const rate = domestic ? 1 : fx ? fx.value.krw_per_unit : null;
   if (rate !== null) {
     const feeLocal = input.pois.reduce((sum, p) => {
-      const fee = hasSourcedValue(p) ? p.value.admission_fee_local : null;
+      const known = hasSourcedValue(p) ? knownAdmission(p.value, input.country_code) : null;
+      const fee = known ? (known.upTo ?? known.amount) : hasSourcedValue(p) ? p.value.admission_fee_local : null;
       return sum + (typeof fee === "number" ? fee : 0);
     }, 0);
     if (feeLocal > 0) {
@@ -156,7 +158,7 @@ export function estimateBudget(input: BudgetInput): BudgetEstimate {
 
   // 금액 자료가 없는 유료 시설은 어림값을 따로 적는다
   const guesses = input.pois.filter(hasSourcedValue).flatMap((p) => {
-    const known = typeof p.value.admission_fee_local === "number" || /^(무료|free)/i.test(p.value.details?.price ?? "");
+    const known = !!knownAdmission(p.value, input.country_code) || typeof p.value.admission_fee_local === "number" || /^(무료|free)/i.test(p.value.details?.price ?? "");
     const guess = known ? 0 : admissionGuess(p.value, input.country_code);
     return guess ? [guess] : [];
   });

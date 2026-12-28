@@ -1,3 +1,4 @@
+import type { Admission } from "@/catalog/admissions";
 import type { CurrencyInfo, Poi, Restaurant } from "@/core/types/domains";
 import { isMuseum } from "@/planner/stay";
 
@@ -103,19 +104,41 @@ export function koreanPrice(raw: string, fx?: CurrencyInfo | null): { amount: st
   };
 }
 
-/** 입장료 자료가 없는 곳의 어림값. won=0 은 대개 무료인 종류, null 은 어림하기 어려운 곳. */
+/** 거리·시장·해변·매장처럼 표를 받는 곳이 아닌 장소. 공원·다리·유적은 유료인 곳이 있어 넣지 않는다. */
+const NO_TICKET =
+  /(?:시장|야시장|거리|대로|골목|광장|해변|해수욕장|해안|해안도로|백화점|쇼핑몰|쇼핑센터|마켓 오사카|로드|츠펑제)$|\b(?:market|street|road|avenue|boulevard|square|beach|shopping (?:mall|centre|center)|department store)$|^(?:차이나타운|place de |barri |el portal de |la boqueria|닌텐도 |포켓몬 센터|원 후쿠오카 빌딩|maremagnum)/i;
+
+/** 입장료라는 것이 없는 장소인지. 이름이나 종류로 분명할 때만 답한다. */
+export function hasNoTicket(p: Poi): boolean {
+  return [p.name_ko, p.name_en, p.name, p.kind_ko].some((n) => !!n && NO_TICKET.test(n.trim()));
+}
+
+/** 요금을 찾지 못한 유료 시설의 어림값(원). 어림하기 어려운 곳은 null 이며, 무료라고 짐작하지 않는다. */
 export function admissionGuess(p: Poi, cc: string | undefined): number | null {
   const names = [p.name_ko, p.name_en, p.name, p.kind_ko].filter(Boolean).join(" / ");
   const level = cc ? PRICE_LEVEL[cc] : undefined;
-  const k = level ? level / PRICE_LEVEL["KR"]! : 0;
-  const at = (krw: number) => (k ? nice(krw * k) : null);
+  if (!level || hasNoTicket(p)) return null;
+  const at = (krw: number) => nice((krw * level) / PRICE_LEVEL["KR"]!);
   if (/테마파크|놀이공원|theme park|amusement/i.test(names) || p.all_day) return at(50_000);
   if (/동물원|수족관|아쿠아리움|\bzoo\b|aquarium/i.test(names)) return at(25_000);
   if (/전망대|스카이트리|observation|observatory deck|sky ?tree/i.test(names)) return at(18_000);
   if (isMuseum(p)) return at(cc === "KR" ? 3_000 : 10_000);
-  if (/마애|석조|삼층석탑|고분|월성|시장|거리|대로|공원$|개선문|다리$|대교|광장|해변|해수욕장|market|street|avenue|bridge|\bsquare\b|\bpark$|^park |^parc de|beach|쇼핑|백화점|\bmall\b/i.test(names)) return 0;
   if (/궁전|고성|왕궁|palace|castle/i.test(names)) return at(cc === "KR" ? 3_000 : 12_000);
   return null;
+}
+
+const UNIT: Record<string, string> = {
+  KR: "원", JP: "엔", TW: "대만달러", VN: "동", TH: "밧", SG: "싱가포르달러", GB: "파운드", ES: "유로", FR: "유로", IT: "유로", NL: "유로", GR: "유로",
+};
+
+/** 확인한 입장료를 "18유로부터 (약 30,600원)" 꼴로. */
+export function admissionLabel(a: Admission, cc: string, fx: CurrencyInfo | null | undefined): { amount: string; krw: string } {
+  if (a.amount === 0) return { amount: "무료", krw: "" };
+  const unit = UNIT[cc.toUpperCase()] ?? "";
+  const span = (f: (n: number) => string) => (a.upTo ? `${f(a.amount)}~${f(a.upTo)}` : f(a.amount));
+  const rate = fx && fx.code !== "KRW" && unit !== "원" ? fx.krw_per_unit : 0;
+  const krw = (n: number) => won(Math.round((n * rate) / 100) * 100);
+  return { amount: `${span(won)}${unit}${a.from ? "부터" : ""}`, krw: rate > 0 ? `약 ${span(krw)}원` : "" };
 }
 
 /** 여행 안내나 지도에 가격 수준만 적힌 식당. */
