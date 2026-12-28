@@ -1,0 +1,828 @@
+{
+  "돈코츠 라멘": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/95/Tonkotsu_ramen.JPG/500px-Tonkotsu_ramen.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Tonkotsu_ramen.JPG",
+    "license": "Public domain",
+    "credit": "No machine-readable author provided. Schellack assumed (base"
+  },
+  "라멘": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Shoyu_Ramen%EF%BC%88Tokyo_Ramen%EF%BC%89_-_01.jpg/500px-Shoyu_Ramen%EF%BC%88Tokyo_Ramen%EF%BC%89_-_01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Shoyu_Ramen%EF%BC%88Tokyo_Ramen%EF%BC%89_-_01.jpg",
+    "license": "CC BY-SA 4.0",
+    "credit": "Quercus acuta"
+  },
+  "모둠초밥": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Sushi_platter.jpg/500px-Sushi_platter.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sushi_platter.jpg",
+    "license": "CC BY-SA 2.0",
+    "credit": "chidorian from Japan"
+  },
+  "사시미": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/241109_Shigaraki_ware_Koga_Shiga_pref_Japan01s3.jpg/500px-241109_Shigaraki_ware_Koga_Shiga_pref_Japan01s3.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:241109_Shigaraki_ware_Koga_Shiga_pref_Japan01s3.jpg",
+    "license": "CC BY-SA 4.0",
+    "credit": "663highland"
+  },
+  "우동": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/%E9%B6%8F%E5%A4%A9%E3%81%AE%E3%81%86%E3%81%A9%E3%82%93.jpg/500px-%E9%B6%8F%E5%A4%A9%E3%81%AE%E3%81%86%E3%81%A9%E3%82%93.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E9%B6%8F%E5%A4%A9%E3%81%AE%E3%81%86%E3%81%A9%E3%82%93.jpg",
+    "license": "CC0",
+    "credit": "加茂川の民"
+  },
+  "소바": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/%E4%B8%80%E8%88%AC%E7%9A%84%E3%81%AA%E3%81%96%E3%82%8B%E8%95%8E%E9%BA%A6.jpg/500px-%E4%B8%80%E8%88%AC%E7%9A%84%E3%81%AA%E3%81%96%E3%82%8B%E8%95%8E%E9%BA%A6.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E4%B8%80%E8%88%AC%E7%9A%84%E3%81%AA%E3%81%96%E3%82%8B%E8%95%8E%E9%BA%A6.jpg",
+    "license": "CC0",
+    "credit": "加茂川の民2"
+  },
+  "덴푸라": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/Tempura_01.jpg/500px-Tempura_01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Tempura_01.jpg",
+    "license": "CC BY 2.0",
+    "credit": "Yaco*"
+  },
+  "야키니쿠": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Yakiniku_002.jpg/500px-Yakiniku_002.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Yakiniku_002.jpg",
+    "license": "CC BY-SA 2.0",
+    "credit": "Jonathan Lin"
+  },
+  "우설": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/Gyutan_teishoku.JPG/500px-Gyutan_teishoku.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Gyutan_teishoku.JPG",
+    "license": "Public domain",
+    "credit": "Captain76"
+  },
+  "야키토리": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4b/Cooking_yakitori.jpg/500px-Cooking_yakitori.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Cooking_yakitori.jpg",
+    "license": "CC BY-SA 3.0",
+    "credit": "竹麦魚(Searobin)"
+  },
+  "돈카츠": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/%22Amai-Yuwaku%22_Special_Loin_Pork_Cutlet1.jpg/500px-%22Amai-Yuwaku%22_Special_Loin_Pork_Cutlet1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%22Amai-Yuwaku%22_Special_Loin_Pork_Cutlet1.jpg",
+    "license": "CC BY-SA 4.0",
+    "credit": "ＫｏＺ"
+  },
+  "카츠동": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Katsudon_001.jpg/500px-Katsudon_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Katsudon_001.jpg",
+    "license": "CC0",
+    "credit": "Ocdp"
+  },
+  "카라아게": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/Chicken_karaage_003.jpg/500px-Chicken_karaage_003.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chicken_karaage_003.jpg",
+    "license": "CC0",
+    "credit": "Ocdp"
+  },
+  "에다마메": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e7/Edamame_by_Zesmerelda_in_Chicago.jpg/500px-Edamame_by_Zesmerelda_in_Chicago.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Edamame_by_Zesmerelda_in_Chicago.jpg",
+    "license": "CC BY-SA 2.0",
+    "credit": "Tammy Green (aka Zesmerelda) from Chicago Upscale Dining + L"
+  },
+  "오코노미야키": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Okonomiyaki_001.jpg/500px-Okonomiyaki_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Okonomiyaki_001.jpg",
+    "license": "CC BY 2.0",
+    "credit": "ume-y"
+  },
+  "야키소바": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Yakisoba_-_01.jpg/500px-Yakisoba_-_01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Yakisoba_-_01.jpg",
+    "license": "CC BY-SA 4.0",
+    "credit": "Quercus acuta"
+  },
+  "몬자야키": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/77/Monjayaki_Before.JPG/500px-Monjayaki_Before.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Monjayaki_Before.JPG",
+    "license": "CC BY-SA 3.0",
+    "credit": "Jpatokal"
+  },
+  "타코야키": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5c/%E3%82%BD%E3%83%BC%E3%82%B9%E3%81%A8%E3%83%9D%E3%83%B3%E9%85%A2%E3%81%AE%E3%81%9F%E3%81%93%E7%84%BC%E3%81%8D.jpg/500px-%E3%82%BD%E3%83%BC%E3%82%B9%E3%81%A8%E3%83%9D%E3%83%B3%E9%85%A2%E3%81%AE%E3%81%9F%E3%81%93%E7%84%BC%E3%81%8D.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E3%82%BD%E3%83%BC%E3%82%B9%E3%81%A8%E3%83%9D%E3%83%B3%E9%85%A2%E3%81%AE%E3%81%9F%E3%81%93%E7%84%BC%E3%81%8D.jpg",
+    "license": "CC0",
+    "credit": "加茂川の民"
+  },
+  "쿠시카츠": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/KushikatsuDaruma01.jpg/500px-KushikatsuDaruma01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:KushikatsuDaruma01.jpg",
+    "license": "CC BY-SA 3.0",
+    "credit": "Aiko99ann"
+  },
+  "카레라이스": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Beef_curry_rice_003.jpg/500px-Beef_curry_rice_003.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Beef_curry_rice_003.jpg",
+    "license": "CC0",
+    "credit": "Ocdp"
+  },
+  "규동": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/45/Gyuu-don_001.jpg/500px-Gyuu-don_001.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Gyuu-don_001.jpg",
+    "license": "CC0",
+    "credit": "Ocdp"
+  },
+  "장어덮밥": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e7/Tokyo_Chikuyotei_Unadon01s2100.jpg/500px-Tokyo_Chikuyotei_Unadon01s2100.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Tokyo_Chikuyotei_Unadon01s2100.jpg",
+    "license": "CC BY 2.5",
+    "credit": "663highland"
+  },
+  "히츠마부시": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/Hitsumabushi1.jpg/500px-Hitsumabushi1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Hitsumabushi1.jpg",
+    "license": "CC BY 2.0",
+    "credit": "Kanesue"
+  },
+  "가이세키": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/Jisaku_Kaiseki_Ryori_01.jpg/500px-Jisaku_Kaiseki_Ryori_01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Jisaku_Kaiseki_Ryori_01.jpg",
+    "license": "CC BY-SA 3.0"
+  },
+  "모츠나베": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/61/Motsunabe.jpg/500px-Motsunabe.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Motsunabe.jpg",
+    "license": "CC BY-SA 3.0",
+    "credit": "w:ja:利用者:Hykw-a4"
+  },
+  "징기스칸": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bc/Jingisukan_japanese_mutton_barbecue.jpg/500px-Jingisukan_japanese_mutton_barbecue.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Jingisukan_japanese_mutton_barbecue.jpg",
+    "license": "CC BY 3.0",
+    "credit": "Jesper Rautell Balle"
+  },
+  "샤부샤부": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/12/Shabu-shabu-01.jpg/500px-Shabu-shabu-01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Shabu-shabu-01.jpg",
+    "license": "CC BY 2.0",
+    "credit": "jimg944"
+  },
+  "스키야키": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/Sukiyaki_01.jpg/500px-Sukiyaki_01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sukiyaki_01.jpg",
+    "license": "CC BY 2.0",
+    "credit": "ajari"
+  },
+  "오키나와 소바": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/%E3%82%BD%E3%83%BC%E3%82%AD%E3%81%9D%E3%81%B0%EF%BC%88%E6%B2%96%E7%B8%84%E3%81%9D%E3%81%B0%E5%B0%82%E9%96%80%E3%82%84%E3%82%93%E3%81%B0%E3%82%8B%E3%83%BB%E6%9C%89%E6%A5%BD%E7%94%BA%E4%BA%A4%E9%80%9A%E4%BC%9A%E9%A4%A8%EF%BC%8920240608-P1043176.jpg/500px-%E3%82%BD%E3%83%BC%E3%82%AD%E3%81%9D%E3%81%B0%EF%BC%88%E6%B2%96%E7%B8%84%E3%81%9D%E3%81%B0%E5%B0%82%E9%96%80%E3%82%84%E3%82%93%E3%81%B0%E3%82%8B%E3%83%BB%E6%9C%89%E6%A5%BD%E7%94%BA%E4%BA%A4%E9%80%9A%E4%BC%9A%E9%A4%A8%EF%BC%8920240608-P1043176.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%E3%82%BD%E3%83%BC%E3%82%AD%E3%81%9D%E3%81%B0%EF%BC%88%E6%B2%96%E7%B8%84%E3%81%9D%E3%81%B0%E5%B0%82%E9%96%80%E3%82%84%E3%82%93%E3%81%B0%E3%82%8B%E3%83%BB%E6%9C%89%E6%A5%BD%E7%94%BA%E4%BA%A4%E9%80%9A%E4%BC%9A%E9%A4%A8%EF%BC%8920240608-P1043176.jpg",
+    "license": "CC BY 4.0",
+    "credit": "くろふね"
+  },
+  "타코라이스": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/Taco_Rice_%28cropped%29.jpg/500px-Taco_Rice_%28cropped%29.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Taco_Rice_(cropped).jpg",
+    "license": "CC BY 2.0",
+    "credit": "Nelo Hotsuma"
+  },
+  "딤섬": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/81/Chinese_DimSum_%289023590541%29.jpg/500px-Chinese_DimSum_%289023590541%29.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chinese_DimSum_(9023590541).jpg",
+    "license": "CC BY 2.0",
+    "credit": "LeonardKong"
+  },
+  "하가우": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/Steamed_prawn_dumplings.jpg/500px-Steamed_prawn_dumplings.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Steamed_prawn_dumplings.jpg",
+    "license": "CC BY-SA 4.0",
+    "credit": "Maksym Kozlenko"
+  },
+  "샤오마이": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/55/Yellow_dim_sum_in_steamer_basket.jpg/500px-Yellow_dim_sum_in_steamer_basket.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Yellow_dim_sum_in_steamer_basket.jpg",
+    "license": "CC0",
+    "credit": "Mshuang2"
+  },
+  "차슈": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/9/95/Charsiu.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Charsiu.jpg",
+    "license": "CC BY-SA 3.0",
+    "credit": "Simon Shek"
+  },
+  "마파두부": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/88/Chen_Mapo_Tofu.jpg/500px-Chen_Mapo_Tofu.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chen_Mapo_Tofu.jpg",
+    "license": "CC BY-SA 4.0",
+    "credit": "ZhengZhou"
+  },
+  "볶음밥": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Koh_Mak%2C_Thailand%2C_Fried_rice_with_seafood%2C_Thai_fried_rice.jpg/500px-Koh_Mak%2C_Thailand%2C_Fried_rice_with_seafood%2C_Thai_fried_rice.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Koh_Mak,_Thailand,_Fried_rice_with_seafood,_Thai_fried_rice.jpg",
+    "license": "CC BY 4.0",
+    "credit": "Vyacheslav Argenberg"
+  },
+  "샤오롱바오": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3a/A_Xiaolongbao_from_The_Modern_Shanghai.jpg/500px-A_Xiaolongbao_from_The_Modern_Shanghai.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:A_Xiaolongbao_from_The_Modern_Shanghai.jpg",
+    "license": "CC BY-SA 4.0",
+    "credit": "Peachyeung316"
+  },
+  "훠궈": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Hot_Pot.jpg/500px-Hot_Pot.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Hot_Pot.jpg",
+    "license": "CC BY-SA 4.0",
+    "credit": "Praneeth Thalla"
+  },
+  "동파육": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fd/BCfood12.JPG/500px-BCfood12.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:BCfood12.JPG",
+    "license": "Public domain",
+    "credit": "Archon6812"
+  },
+  "완탕면": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/HK_SW_%E4%B8%8A%E7%92%B0_Sheung_Wan_%E7%9A%87%E5%90%8E%E5%A4%A7%E9%81%93%E4%B8%AD_303_Queen%27s_Road_Central_%E6%AC%8A%E8%A8%98%E9%9B%B2%E5%90%9E%E9%BA%B5_Wonton_noodle_soup_shop_June_2020_SS2_10.jpg/500px-HK_SW_%E4%B8%8A%E7%92%B0_Sheung_Wan_%E7%9A%87%E5%90%8E%E5%A4%A7%E9%81%93%E4%B8%AD_303_Queen%27s_Road_Central_%E6%AC%8A%E8%A8%98%E9%9B%B2%E5%90%9E%E9%BA%B5_Wonton_noodle_soup_shop_June_2020_SS2_10.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:HK_SW_%E4%B8%8A%E7%92%B0_Sheung_Wan_%E7%9A%87%E5%90%8E%E5%A4%A7%E9%81%93%E4%B8%AD_303_Queen%27s_Road_Central_%E6%AC%8A%E8%A8%98%E9%9B%B2%E5%90%9E%E9%BA%B5_Wonton_noodle_soup_shop_June_2020_SS2_10.jpg",
+    "license": "CC BY-SA 4.0",
+    "credit": "Gadium irggvbobjv"
+  },
+  "베이징덕": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/81/Peking_Duck%2C_2014_%2802%29.jpg/500px-Peking_Duck%2C_2014_%2802%29.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Peking_Duck,_2014_(02).jpg",
+    "license": "CC BY 2.0",
+    "credit": "City Foodsters"
+  },
+  "자장면": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/Billyzhajiang1.jpg/500px-Billyzhajiang1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Billyzhajiang1.jpg",
+    "license": "CC BY-SA 3.0",
+    "credit": "Archon6812"
+  },
+  "우육면": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d8/Taiwanese_Beef_Noodle_Soup.jpg/500px-Taiwanese_Beef_Noodle_Soup.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Taiwanese_Beef_Noodle_Soup.jpg",
+    "license": "CC BY-SA 4.0",
+    "credit": "Jjj84206"
+  },
+  "루러우판": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7e/Lurou_fan%28Taiwanese_cuisine%29.jpg/500px-Lurou_fan%28Taiwanese_cuisine%29.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Lurou_fan(Taiwanese_cuisine).jpg",
+    "license": "CC BY-SA 2.5",
+    "credit": "Jzest"
+  },
+  "버블티": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/a/a2/Bubble_Tea.png",
+    "page": "https://commons.wikimedia.org/wiki/File:Bubble_Tea.png",
+    "license": "CC BY-SA 3.0",
+    "credit": "Howief"
+  },
+  "비빔밥": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/Dolsot-bibimbap.jpg/500px-Dolsot-bibimbap.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Dolsot-bibimbap.jpg",
+    "license": "CC BY 2.0",
+    "credit": "Sous Chef"
+  },
+  "불고기": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Bulgogi_2.jpg/500px-Bulgogi_2.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Bulgogi_2.jpg",
+    "license": "CC BY-SA 2.0 kr",
+    "credit": "국립국어원"
+  },
+  "삼겹살": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/77/Samgyeopsal-gui.jpg/500px-Samgyeopsal-gui.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Samgyeopsal-gui.jpg",
+    "license": "CC0",
+    "credit": "jinsoo jang"
+  },
+  "냉면": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/58/Naengmyeon_%28cold_noodles%29.jpg/500px-Naengmyeon_%28cold_noodles%29.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Naengmyeon_(cold_noodles).jpg",
+    "license": "CC BY 2.5",
+    "credit": "wjlee4284"
+  },
+  "갈비": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/46/Korean.food-Galbi-03.jpg/500px-Korean.food-Galbi-03.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Korean.food-Galbi-03.jpg",
+    "license": "CC BY-SA 2.0",
+    "credit": "ayustety (a flickr user)"
+  },
+  "돼지국밥": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/Dwaeji-gukbap.jpg/500px-Dwaeji-gukbap.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Dwaeji-gukbap.jpg",
+    "license": "CC BY 2.0 kr",
+    "credit": "http://blog.daum.net/wjlee4284 사이팔사]"
+  },
+  "밀면": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/Korean_cold_noodle_soup-Milmyeon-01.jpg/500px-Korean_cold_noodle_soup-Milmyeon-01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Korean_cold_noodle_soup-Milmyeon-01.jpg",
+    "license": "CC BY-SA 2.0",
+    "credit": "by shizu k (shezzz) at Flickr"
+  },
+  "회": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Hoe_%28raw_fish%29.jpg/500px-Hoe_%28raw_fish%29.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Hoe_(raw_fish).jpg",
+    "license": "CC0",
+    "credit": "littlepepper"
+  },
+  "막국수": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5c/Korean.food-Makguksu-01.jpg/500px-Korean.food-Makguksu-01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Korean.food-Makguksu-01.jpg",
+    "license": "CC BY 2.0",
+    "credit": "pcamp (a flickr user)"
+  },
+  "닭갈비": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/Korean_cuisine-Dakgalbi-01.jpg/500px-Korean_cuisine-Dakgalbi-01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Korean_cuisine-Dakgalbi-01.jpg",
+    "license": "CC BY-SA 2.0",
+    "credit": "by shizu k (shezzz) at Flickr"
+  },
+  "찜닭": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/17/Andong-jjimdak.jpg/500px-Andong-jjimdak.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Andong-jjimdak.jpg",
+    "license": "KOGL Type 1",
+    "credit": "Korean Culture and Information Service"
+  },
+  "순두부찌개": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/Sundubu-jjigae.jpg/500px-Sundubu-jjigae.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sundubu-jjigae.jpg",
+    "license": "CC BY 4.0",
+    "credit": "행복한 초록개구리"
+  },
+  "게장": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/53/Korean_seafood-Ganjang_gejang-01.jpg/500px-Korean_seafood-Ganjang_gejang-01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Korean_seafood-Ganjang_gejang-01.jpg",
+    "license": "CC BY 2.0",
+    "credit": "derivative work: Caspian blue ( talk ) Korean.cuisine-Ganjan"
+  },
+  "칼국수": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/87/Haemul-kal-guksu.jpg/500px-Haemul-kal-guksu.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Haemul-kal-guksu.jpg",
+    "license": "CC BY 4.0",
+    "credit": "행복한 초록개구리"
+  },
+  "충무김밥": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/Korea-Tongyeong_food-Chungmu_gimbap-01.jpg/500px-Korea-Tongyeong_food-Chungmu_gimbap-01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Korea-Tongyeong_food-Chungmu_gimbap-01.jpg",
+    "license": "CC BY 3.0",
+    "credit": "by Junho Jung at Flickr from South Korea"
+  },
+  "한정식": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/Han-jeongsik.jpg/500px-Han-jeongsik.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Han-jeongsik.jpg",
+    "license": "CC BY-SA 2.5",
+    "credit": "TheDream 더 드림 더드림"
+  },
+  "삼계탕": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e8/Samgye-tang_2.jpg/500px-Samgye-tang_2.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Samgye-tang_2.jpg",
+    "license": "CC0",
+    "credit": "wizdata"
+  },
+  "된장찌개": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9a/Doenjang-jjigae.jpg/500px-Doenjang-jjigae.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Doenjang-jjigae.jpg",
+    "license": "CC0",
+    "credit": "jyleen21"
+  },
+  "고기국수": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/Jeju_gogi_noodle.jpg/500px-Jeju_gogi_noodle.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Jeju_gogi_noodle.jpg",
+    "license": "CC BY-SA 3.0",
+    "credit": "Narnars0"
+  },
+  "파스타": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/%28Pasta%29_by_David_Adam_Kess_%28pic.2%29.jpg/500px-%28Pasta%29_by_David_Adam_Kess_%28pic.2%29.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:(Pasta)_by_David_Adam_Kess_(pic.2).jpg",
+    "license": "CC BY-SA 4.0",
+    "credit": "David Adam Kess"
+  },
+  "까르보나라": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/Espaguetis_carbonara.jpg/500px-Espaguetis_carbonara.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Espaguetis_carbonara.jpg",
+    "license": "CC BY-SA 4.0",
+    "credit": "Javier Somoza"
+  },
+  "피자": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Pizza-3007395.jpg/500px-Pizza-3007395.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Pizza-3007395.jpg",
+    "license": "CC0",
+    "credit": "igorovsyannykov"
+  },
+  "마르게리타": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/Neapolitan_pizza_at_Trappica_%2848701940197%29.jpg/500px-Neapolitan_pizza_at_Trappica_%2848701940197%29.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Neapolitan_pizza_at_Trappica_(48701940197).jpg",
+    "license": "CC BY 2.0",
+    "credit": "Bex Walton from London, England"
+  },
+  "리조또": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/Risotto_with_speck_and_goat_cheese_%286101067436%29.jpg/500px-Risotto_with_speck_and_goat_cheese_%286101067436%29.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Risotto_with_speck_and_goat_cheese_(6101067436).jpg",
+    "license": "CC BY 2.0",
+    "credit": "Luca Nebuloni from Milan, Italy"
+  },
+  "젤라토": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3a/Delicious_Gelato_on_display.jpg/500px-Delicious_Gelato_on_display.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Delicious_Gelato_on_display.jpg",
+    "license": "CC BY-SA 4.0",
+    "credit": "EquipmentAndConcepts"
+  },
+  "스테이크 프리트": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9a/Reel_and_Brand_-_September_2021_-_Sarah_Stierch_05.jpg/500px-Reel_and_Brand_-_September_2021_-_Sarah_Stierch_05.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Reel_and_Brand_-_September_2021_-_Sarah_Stierch_05.jpg",
+    "license": "CC BY 4.0",
+    "credit": "Missvain"
+  },
+  "크레페": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/Crepes_dsc07085.jpg/500px-Crepes_dsc07085.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Crepes_dsc07085.jpg",
+    "license": "CC BY-SA 3.0",
+    "credit": "David Monniaux"
+  },
+  "푸아그라": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/Foie_gras_en_cocotte.jpg/500px-Foie_gras_en_cocotte.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Foie_gras_en_cocotte.jpg",
+    "license": "CC BY-SA 2.0",
+    "credit": "Charles Haynes from Bangalore, India"
+  },
+  "스테이크": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/Steak_with_shitaki_mushrooms.jpg/500px-Steak_with_shitaki_mushrooms.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Steak_with_shitaki_mushrooms.jpg",
+    "license": "Public domain",
+    "credit": "Jon Sullivan"
+  },
+  "버거": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/RedDot_Burger.jpg/500px-RedDot_Burger.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:RedDot_Burger.jpg",
+    "license": "CC BY-SA 3.0",
+    "credit": "Hongreddotbrewhouse"
+  },
+  "립": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/20/Balinese_Roasted_Pork_Ribs_-_Iga_Babi_Panggang_Bali.JPG/500px-Balinese_Roasted_Pork_Ribs_-_Iga_Babi_Panggang_Bali.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Balinese_Roasted_Pork_Ribs_-_Iga_Babi_Panggang_Bali.JPG",
+    "license": "CC BY-SA 3.0",
+    "credit": "Gunawan Kartapranata"
+  },
+  "바비큐": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Barbecued_meats.jpg/500px-Barbecued_meats.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Barbecued_meats.jpg",
+    "license": "CC BY 2.0",
+    "credit": "vxla from Chicago, US"
+  },
+  "팟타이": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/39/Phat_Thai_kung_Chang_Khien_street_stall.jpg/500px-Phat_Thai_kung_Chang_Khien_street_stall.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Phat_Thai_kung_Chang_Khien_street_stall.jpg",
+    "license": "CC BY-SA 3.0",
+    "credit": "Takeaway"
+  },
+  "똠얌꿍": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e8/Tom_yam_kung_maenam.jpg/500px-Tom_yam_kung_maenam.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Tom_yam_kung_maenam.jpg",
+    "license": "CC BY-SA 3.0",
+    "credit": "Takeaway"
+  },
+  "그린커리": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/Thai_green_chicken_curry_and_roti.jpg/500px-Thai_green_chicken_curry_and_roti.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Thai_green_chicken_curry_and_roti.jpg",
+    "license": "CC BY-SA 3.0",
+    "credit": "Takeaway"
+  },
+  "카오소이": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cf/Khao_Soi_Northern_Thai_food_%E0%B8%82%E0%B9%89%E0%B8%B2%E0%B8%A7%E0%B8%8B%E0%B8%AD%E0%B8%A2_%E0%B8%9C%E0%B8%B1%E0%B8%81%E0%B8%94%E0%B8%AD%E0%B8%87.jpg/500px-Khao_Soi_Northern_Thai_food_%E0%B8%82%E0%B9%89%E0%B8%B2%E0%B8%A7%E0%B8%8B%E0%B8%AD%E0%B8%A2_%E0%B8%9C%E0%B8%B1%E0%B8%81%E0%B8%94%E0%B8%AD%E0%B8%87.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Khao_Soi_Northern_Thai_food_%E0%B8%82%E0%B9%89%E0%B8%B2%E0%B8%A7%E0%B8%8B%E0%B8%AD%E0%B8%A2_%E0%B8%9C%E0%B8%B1%E0%B8%81%E0%B8%94%E0%B8%AD%E0%B8%87.jpg",
+    "license": "CC BY-SA 4.0",
+    "credit": "Chainwit."
+  },
+  "망고밥": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5d/Mango_sticy_rice_%283859549574%29.jpg/500px-Mango_sticy_rice_%283859549574%29.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Mango_sticy_rice_(3859549574).jpg",
+    "license": "CC BY 2.0",
+    "credit": "Dennis Wong from Hong Kong, Hong Kong"
+  },
+  "버터치킨": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Butter_Chicken_%26_Butter_Naan_-_Home_-_Chandigarh_-_India_-_0006.jpg/500px-Butter_Chicken_%26_Butter_Naan_-_Home_-_Chandigarh_-_India_-_0006.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Butter_Chicken_%26_Butter_Naan_-_Home_-_Chandigarh_-_India_-_0006.jpg",
+    "license": "CC BY-SA 4.0",
+    "credit": "Yuvraj Singh 97"
+  },
+  "탄두리": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/e/e1/Chickentandoori.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chickentandoori.jpg",
+    "license": "CC BY-SA 2.0",
+    "credit": "kspoddar"
+  },
+  "비리야니": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/%22Hyderabadi_Dum_Biryani%22.jpg/500px-%22Hyderabadi_Dum_Biryani%22.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%22Hyderabadi_Dum_Biryani%22.jpg",
+    "license": "CC BY-SA 4.0",
+    "credit": "Mahi Tatavarty"
+  },
+  "쌀국수": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/52/Bowl_of_Meatball_pho.jpg/500px-Bowl_of_Meatball_pho.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Bowl_of_Meatball_pho.jpg",
+    "license": "CC BY 4.0",
+    "credit": "SerraKnightz"
+  },
+  "반미": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/B%C3%A1nh_m%C3%AC_th%E1%BB%8Bt_n%C6%B0%E1%BB%9Bng.png/500px-B%C3%A1nh_m%C3%AC_th%E1%BB%8Bt_n%C6%B0%E1%BB%9Bng.png",
+    "page": "https://commons.wikimedia.org/wiki/File:B%C3%A1nh_m%C3%AC_th%E1%BB%8Bt_n%C6%B0%E1%BB%9Bng.png",
+    "license": "CC BY-SA 3.0",
+    "credit": "nsaum75 ¡שיחת! ‎"
+  },
+  "분짜": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4d/B%C3%BAn_ch%E1%BA%A3_Vietnamese_food.jpg/500px-B%C3%BAn_ch%E1%BA%A3_Vietnamese_food.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:B%C3%BAn_ch%E1%BA%A3_Vietnamese_food.jpg",
+    "license": "CC BY 2.0",
+    "credit": "stuart_spivack"
+  },
+  "미꽝": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/M%C3%AC_Qu%E1%BA%A3ng%2C_Da_Nang%2C_Vietnam.jpg/500px-M%C3%AC_Qu%E1%BA%A3ng%2C_Da_Nang%2C_Vietnam.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:M%C3%AC_Qu%E1%BA%A3ng,_Da_Nang,_Vietnam.jpg",
+    "license": "CC BY-SA 4.0",
+    "credit": "Christopher Crouzet"
+  },
+  "반베오": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/B%C3%A1nh_b%C3%A8o.jpg/500px-B%C3%A1nh_b%C3%A8o.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:B%C3%A1nh_b%C3%A8o.jpg",
+    "license": "CC BY-SA 2.0",
+    "credit": "Charles Haynes"
+  },
+  "분보후에": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/B%C3%BAn_b%C3%B2_Hu%E1%BA%BF_-_Ch%E1%BB%A3_%C4%90%C3%B4ng_Ba_%282024%29_-_img_02.jpg/500px-B%C3%BAn_b%C3%B2_Hu%E1%BA%BF_-_Ch%E1%BB%A3_%C4%90%C3%B4ng_Ba_%282024%29_-_img_02.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:B%C3%BAn_b%C3%B2_Hu%E1%BA%BF_-_Ch%E1%BB%A3_%C4%90%C3%B4ng_Ba_(2024)_-_img_02.jpg",
+    "license": "CC BY 4.0",
+    "credit": "Chainwit."
+  },
+  "반쎄오": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Banh_Xeo_with_fish_sauce_and_vegetables.jpg/500px-Banh_Xeo_with_fish_sauce_and_vegetables.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Banh_Xeo_with_fish_sauce_and_vegetables.jpg",
+    "license": "CC BY 2.0",
+    "credit": "HungryHuy"
+  },
+  "파에야": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ed/01_Paella_Valenciana_original.jpg/500px-01_Paella_Valenciana_original.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:01_Paella_Valenciana_original.jpg",
+    "license": "CC BY-SA 4.0",
+    "credit": "Jan Harenburg"
+  },
+  "타파스": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/46/TapasenBarcelona.JPG/500px-TapasenBarcelona.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:TapasenBarcelona.JPG",
+    "license": "CC BY 3.0",
+    "credit": "Elemaki"
+  },
+  "감바스": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/Gambas_al_ajillo.jpg/500px-Gambas_al_ajillo.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Gambas_al_ajillo.jpg",
+    "license": "CC BY 2.0",
+    "credit": "Javier Lastras from España/Spain"
+  },
+  "하몽": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bd/Despa%C3%B1a_jamon_carving.jpg/500px-Despa%C3%B1a_jamon_carving.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Despa%C3%B1a_jamon_carving.jpg",
+    "license": "CC BY 2.0",
+    "credit": "Juancarlos Casas Gutierrez"
+  },
+  "판 콘 토마테": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/Pa_amb_tomaquet.jpg/500px-Pa_amb_tomaquet.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Pa_amb_tomaquet.jpg",
+    "license": "CC BY 2.0",
+    "credit": "Jennifer Woodard Maderazo"
+  },
+  "크레마 카탈라나": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/Creme_catalane.jpg/500px-Creme_catalane.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Creme_catalane.jpg",
+    "license": "CC0",
+    "credit": "Popo le Chien"
+  },
+  "바칼라우": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/39/Bacalhau_a_Bras.jpg/500px-Bacalhau_a_Bras.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Bacalhau_a_Bras.jpg",
+    "license": "CC BY-SA 3.0",
+    "credit": "Fpenteado at en.wikipedia"
+  },
+  "에그타르트": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/Pasteis_de_Belem.jpg/500px-Pasteis_de_Belem.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Pasteis_de_Belem.jpg",
+    "license": "CC BY 2.0",
+    "credit": "Mon Œil"
+  },
+  "타코": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/001_Tacos_de_carnitas%2C_carne_asada_y_al_pastor.jpg/500px-001_Tacos_de_carnitas%2C_carne_asada_y_al_pastor.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:001_Tacos_de_carnitas,_carne_asada_y_al_pastor.jpg",
+    "license": "CC BY-SA 2.0",
+    "credit": "Larry Miller"
+  },
+  "부리토": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Burrito.JPG/500px-Burrito.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Burrito.JPG",
+    "license": "CC0",
+    "credit": "samuelfernandezrivera"
+  },
+  "과카몰리": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/Guacamole_IMGP1271.jpg/500px-Guacamole_IMGP1271.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Guacamole_IMGP1271.jpg",
+    "license": "CC BY-SA 3.0",
+    "credit": "Nikodem Nijaki"
+  },
+  "학센": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/00ane_Haxen.jpg/500px-00ane_Haxen.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:00ane_Haxen.jpg",
+    "license": "CC BY 2.0",
+    "credit": "Erich Ferdinand"
+  },
+  "소시지": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b0/German_Bratw%C3%BCrste.jpg/500px-German_Bratw%C3%BCrste.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:German_Bratw%C3%BCrste.jpg",
+    "license": "CC BY-SA 3.0",
+    "credit": "Gerbis"
+  },
+  "슈니첼": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/Wiener-Schnitzel02.jpg/500px-Wiener-Schnitzel02.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Wiener-Schnitzel02.jpg",
+    "license": "CC BY-SA 2.5",
+    "credit": "Kobako"
+  },
+  "케밥": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/Lula_kebab_2.jpg/500px-Lula_kebab_2.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Lula_kebab_2.jpg",
+    "license": "CC BY-SA 2.0",
+    "credit": "Lesya Dolyk"
+  },
+  "되네르": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/a/ad/D%C3%B6ner_kebab_slicing.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:D%C3%B6ner_kebab_slicing.jpg",
+    "license": "CC BY-SA 3.0"
+  },
+  "바클라바": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Baklava%281%29.png/500px-Baklava%281%29.png",
+    "page": "https://commons.wikimedia.org/wiki/File:Baklava(1).png",
+    "license": "CC BY-SA 4.0",
+    "credit": "Sakaman"
+  },
+  "수블라키": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/%CE%95%CE%BB%CE%BB%CE%B7%CE%BD%CE%B9%CE%BA%CF%8C_%CE%A3%CE%BF%CF%85%CE%B2%CE%BB%CE%AC%CE%BA%CE%B9_-_panoramio.jpg/500px-%CE%95%CE%BB%CE%BB%CE%B7%CE%BD%CE%B9%CE%BA%CF%8C_%CE%A3%CE%BF%CF%85%CE%B2%CE%BB%CE%AC%CE%BA%CE%B9_-_panoramio.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%CE%95%CE%BB%CE%BB%CE%B7%CE%BD%CE%B9%CE%BA%CF%8C_%CE%A3%CE%BF%CF%85%CE%B2%CE%BB%CE%AC%CE%BA%CE%B9_-_panoramio.jpg",
+    "license": "CC BY-SA 3.0",
+    "credit": "EntaXoyas"
+  },
+  "무사카": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/MussakasMeMelitsanesKePatates01.JPG/500px-MussakasMeMelitsanesKePatates01.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:MussakasMeMelitsanesKePatates01.JPG",
+    "license": "CC BY-SA 2.5",
+    "credit": "Robert Kindermann aka RobertK"
+  },
+  "그릭 샐러드": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/Greece_Food_Horiatiki.JPG/500px-Greece_Food_Horiatiki.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Greece_Food_Horiatiki.JPG",
+    "license": "CC BY-SA 4.0",
+    "credit": "User:Jpatokal"
+  },
+  "나시르막": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/55/Nasi_Lemak_dengan_Chili_Nasi_Lemak_dan_Sotong_Pedas%2C_di_Penang_Summer_Restaurant.jpg/500px-Nasi_Lemak_dengan_Chili_Nasi_Lemak_dan_Sotong_Pedas%2C_di_Penang_Summer_Restaurant.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Nasi_Lemak_dengan_Chili_Nasi_Lemak_dan_Sotong_Pedas,_di_Penang_Summer_Restaurant.jpg",
+    "license": "CC BY-SA 4.0",
+    "credit": "Meandkancil2020"
+  },
+  "락사": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Nyonya_Laksa.jpg/500px-Nyonya_Laksa.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Nyonya_Laksa.jpg",
+    "license": "CC BY-SA 4.0",
+    "credit": "Giddy98"
+  },
+  "사테": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/Sate_Udang.JPG/500px-Sate_Udang.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Sate_Udang.JPG",
+    "license": "CC BY-SA 4.0",
+    "credit": "Gunawan Kartapranata"
+  },
+  "나시고렝": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Nasi_Goreng_Kampung_%2811967588375%29.jpg/500px-Nasi_Goreng_Kampung_%2811967588375%29.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Nasi_Goreng_Kampung_(11967588375).jpg",
+    "license": "CC BY 2.0",
+    "credit": "shankar s. from Dubai, united arab emirates"
+  },
+  "른당": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/Rendang_daging_sapi_asli_Padang.JPG/500px-Rendang_daging_sapi_asli_Padang.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Rendang_daging_sapi_asli_Padang.JPG",
+    "license": "CC BY 3.0",
+    "credit": "Midori"
+  },
+  "칠리크랩": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/Chilli_crab-02.jpg/500px-Chilli_crab-02.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Chilli_crab-02.jpg",
+    "license": "CC BY-SA 2.0",
+    "credit": "megawatts86"
+  },
+  "치킨라이스": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Hainanese_Chicken_Rice.jpg/500px-Hainanese_Chicken_Rice.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Hainanese_Chicken_Rice.jpg",
+    "license": "CC BY 2.5",
+    "credit": "No machine-readable author provided. Terence assumed (based "
+  },
+  "아도보": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Adobo_DSCF4391.jpg/500px-Adobo_DSCF4391.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Adobo_DSCF4391.jpg",
+    "license": "CC BY-SA 4.0",
+    "credit": "Joy D. Ganaden"
+  },
+  "시니강": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/The_Best_Sinigang_Cuisine.jpg/500px-The_Best_Sinigang_Cuisine.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:The_Best_Sinigang_Cuisine.jpg",
+    "license": "CC BY-SA 4.0",
+    "credit": "Jessartcam"
+  },
+  "피시앤칩스": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/Fish_and_chips_blackpool.jpg/500px-Fish_and_chips_blackpool.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Fish_and_chips_blackpool.jpg",
+    "license": "CC BY-SA 4.0",
+    "credit": "Matthias Meckel"
+  },
+  "선데이 로스트": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bd/Sunday_roast_lamb_Cock_Inn_Henham_Essex_England_01.jpg/500px-Sunday_roast_lamb_Cock_Inn_Henham_Essex_England_01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Sunday_roast_lamb_Cock_Inn_Henham_Essex_England_01.jpg",
+    "license": "CC BY-SA 4.0",
+    "credit": "Acabashi"
+  },
+  "굴라시": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5c/Gulyas080.jpg/500px-Gulyas080.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Gulyas080.jpg",
+    "license": "CC BY-SA 3.0",
+    "credit": "Lily15"
+  },
+  "피에로기": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0f/Pierogi_z_mas%C5%82em_-_2023.03.31.jpg/500px-Pierogi_z_mas%C5%82em_-_2023.03.31.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Pierogi_z_mas%C5%82em_-_2023.03.31.jpg",
+    "license": "CC BY-SA 4.0",
+    "credit": "Aw58"
+  },
+  "랍": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/LaoFood_LarbNeua.JPG/500px-LaoFood_LarbNeua.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:LaoFood_LarbNeua.JPG",
+    "license": "CC BY-SA 4.0",
+    "credit": "Jpatokal"
+  },
+  "모힝가": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/29/Mohnga.jpg/500px-Mohnga.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Mohnga.jpg",
+    "license": "CC BY-SA 2.0",
+    "credit": "Charles Haynes"
+  },
+  "호르호그": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d1/Khorkhog.JPG/500px-Khorkhog.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Khorkhog.JPG",
+    "license": "Public domain",
+    "credit": "Vidor"
+  },
+  "보즈": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a2/Buuz.jpg/500px-Buuz.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Buuz.jpg",
+    "license": "CC BY-SA 3.0",
+    "credit": "Mizu_Basyo"
+  },
+  "해산물 모둠": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/Plateau_van_zeevruchten.jpg/500px-Plateau_van_zeevruchten.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Plateau_van_zeevruchten.jpg",
+    "license": "CC BY-SA 3.0",
+    "credit": "Frits Hoogesteger at nl.wikibooks"
+  },
+  "스모브로": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9b/Ida_Davidsen_udsnit_af_glasmontren.JPG/500px-Ida_Davidsen_udsnit_af_glasmontren.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Ida_Davidsen_udsnit_af_glasmontren.JPG",
+    "license": "CC BY-SA 3.0",
+    "credit": "User:Nillerdk"
+  },
+  "퐁뒤": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Fondue_dish.jpg/500px-Fondue_dish.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Fondue_dish.jpg",
+    "license": "CC BY 2.0",
+    "credit": "Juliano Mendes"
+  },
+  "포케": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/5/5d/Shoyu_and_onion_poke.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Shoyu_and_onion_poke.jpg",
+    "license": "CC BY-SA 4.0",
+    "credit": "Aquateamhungerforce"
+  },
+  "플로프": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Afghan_Palo.jpg/500px-Afghan_Palo.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Afghan_Palo.jpg",
+    "license": "CC BY-SA 1.0",
+    "credit": "Jost Wagner"
+  },
+  "샥슈카": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/18/Shakshuka_by_Calliopejen1.jpg/500px-Shakshuka_by_Calliopejen1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Shakshuka_by_Calliopejen1.jpg",
+    "license": "CC BY-SA 3.0",
+    "credit": "Calliopejen1"
+  },
+  "후무스": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Lebanese_style_hummus.jpg/500px-Lebanese_style_hummus.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Lebanese_style_hummus.jpg",
+    "license": "CC BY 3.0",
+    "credit": "Beyrouthhh at English Wikipedia"
+  },
+  "홍합 요리": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/58/Moules-frites_at_Chez_Leon_in_Brussels.jpg/500px-Moules-frites_at_Chez_Leon_in_Brussels.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Moules-frites_at_Chez_Leon_in_Brussels.jpg",
+    "license": "CC BY-SA 4.0",
+    "credit": "Edward"
+  },
+  "와플": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cf/Waffle_with_strawberries_and_confectioner%27s_sugar.jpg/500px-Waffle_with_strawberries_and_confectioner%27s_sugar.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Waffle_with_strawberries_and_confectioner%27s_sugar.jpg",
+    "license": "CC BY 2.0",
+    "credit": "Ralph Daily"
+  }
+}

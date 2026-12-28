@@ -46,6 +46,8 @@ export interface PlaceDetails {
   hours_other?: { source: string; week: (string | null)[] };
   /** 요일별로 풀지 못한 영업시간 원문. */
   hours_raw?: string;
+  /** 정해진 시간이 없는 곳(광장·거리 등)의 안내. */
+  hours_note?: string;
   price?: string;
   price_source?: string;
   website?: string;
@@ -54,6 +56,15 @@ export interface PlaceDetails {
   directions?: string;
   guide?: string;
   guide_url?: string;
+  guide_source?: string;
+}
+
+/** 위키미디어 공용 사진. 저작자와 이용 조건을 함께 보여 준다. */
+export interface PlacePhoto {
+  url: string;
+  page: string;
+  license: string;
+  credit?: string;
 }
 
 export interface Poi {
@@ -84,6 +95,15 @@ export interface Poi {
   tip?: string;
   /** 위키데이터 식별자 — 출처끼리 같은 장소인지 확인하는 데 쓴다. */
   wikidata?: string;
+  /** 한국어 위키백과 표제어. */
+  wiki_title?: string;
+  /** 영어 위키백과 표제어. */
+  wiki_title_en?: string;
+  /** 여행 안내나 지도에 적힌 사진 파일 이름(위키미디어 공용). */
+  image_file?: string;
+  photo?: PlacePhoto;
+  /** 위키데이터에서 뽑은 짧은 사실들. */
+  facts?: string[];
   details?: PlaceDetails;
 }
 
@@ -99,6 +119,11 @@ export interface Restaurant {
   price_level?: 1 | 2 | 3 | 4;
   reservation_required?: boolean;
   cuisine?: string;
+  wikidata?: string;
+  image_file?: string;
+  photo?: PlacePhoto;
+  facts?: string[];
+  description?: string;
   details?: PlaceDetails;
 }
 

@@ -31,6 +31,10 @@ export const SAME_NAME_M = 400;
 const NOT_A_VISIT =
   /\b(university|college|school|ward|city in|town in|company|corporation|subsidiary|manufacturer|broadcast\w*|television|radio station|newspaper|ministry|agency|legislature|court of|embassy|railway|airport|hospital|event|incident|tournament|competition|raids?|earthquake|historical name|demolished|former|proposed|planned|organi[sz]ation|political|headquarters|cemetery|stadium|arena)\b|특별구|대학|학교|기업|회사|방송|대사관|정류장|철도|차량|공항|병원|기관|단체|종교의|사건|사고|재판소|행정|있던|에 있는 (시|구|정|촌|군|도시|동네)$|동네$|묘지|야구장|경기장/i;
 
+/** 이름에 명소 이름이 들어 있어도 갈 곳이 아닌 것: 사건, 행정구역, 영화관, 숙소, 동네 수영장, 송신탑. */
+const NOT_A_PLACE =
+  /\b(battle|siege|bombing|bombardment|massacre|treaty|riots?|exposition|district of|municipal pool|swimming pool|piscina|cinemas?|multicines|multiplex|hotels?|communications? tower|telecommunications?|racing circuit|station|clothing|fashion brand|retailer)\b|전투|폭격|멀티플렉스|호텔|역$|(의류|패션) (회사|브랜드)/i;
+
 /** 한국인 여행자에게 권할 수 없는 곳(전범 합사 시설). */
 const NEVER = /yasukuni|y[uū]sh[uū]kan|야스쿠니|유슈칸|靖国/i;
 
@@ -67,12 +71,37 @@ export function mergeCandidates(src: {
         )
       : undefined);
 
+  const skipped = new Set<string>();
+  const shelved = new Map<string, WikiPlace & { rank_ko?: number; rank_en?: number }>();
+  const unshelve = (s: PoiSeed) => {
+    const w = s.wikidata && s.rank_ko === undefined && s.rank_en === undefined ? shelved.get(s.wikidata) : undefined;
+    if (!w) return;
+    const { title_ko, title_en, description, rank_ko, rank_en } = w;
+    const ko = s.name_ko ?? (title_ko && stripQualifier(title_ko));
+    Object.assign(s, {
+      notable: true,
+      ...(ko ? { name_ko: ko } : {}),
+      ...(title_ko ? { title_ko } : {}),
+      ...(title_en ? { title_en } : {}),
+      ...(description ? { short_desc: description } : {}),
+      ...(rank_ko !== undefined ? { rank_ko } : {}),
+      ...(rank_en !== undefined ? { rank_en } : {}),
+      // 위키 문서와 지도, 두 곳에서 확인된 곳이 된다
+      ...(s.origin === "osm" ? { origin: "wiki", osm_location: s.osm_location ?? s.location } : {}),
+    });
+  };
   for (const lang of ["ko", "en"] as const) {
     let rank = 0;
     for (const w of src[lang]) {
       const title = w.title_en ?? w.title_ko!;
       const known = find(w.wikidata, [w.title_ko, w.title_en], w.location);
-      if (!known && !isVisit(w)) continue;
+      if (!known && !isVisit(w)) {
+        if (!w.wikidata || isWikiBlocked(title)) continue;
+        if (NOT_A_PLACE.test(`${title} ${w.description ?? ""}`)) skipped.add(w.wikidata);
+        // 제목만으로는 명소인지 모르는 곳("카사 밀라"). 지도나 여행 안내가 명소라고 하면 언급 순위를 살린다
+        else shelved.set(w.wikidata, { ...shelved.get(w.wikidata), ...w, [`rank_${lang}`]: rank });
+        continue;
+      }
       const r = rank++;
       const s =
         known ??
@@ -99,8 +128,13 @@ export function mergeCandidates(src: {
       s.voyage ??= v;
       continue;
     }
-    if (!v.location || NEVER.test(v.name)) continue;
+    if (!v.location || NEVER.test(v.name) || NOT_A_PLACE.test(v.name)) continue;
+    // 여행 안내에 실렸어도 사건·행정구역 문서와 같은 번호면 뺀다
+    if (/^(desigual|zara|h&m|primark|mango|uniqlo)\b/i.test(v.name)) continue;
+    if (v.wikidata && skipped.has(v.wikidata)) continue;
     const cats = inferCategoriesFromTitle(v.name);
+    // 여행 안내의 쇼핑 항목은 대부분 가게 하나다. 시장·거리처럼 구경할 곳이거나 따로 문서가 있는 곳만 넣는다
+    if (v.type === "buy" && cats.length === 0 && !v.wikidata) continue;
     add({
       name: v.name,
       name_en: v.name,
@@ -117,6 +151,7 @@ export function mergeCandidates(src: {
     if (s) attachOsm(s, o);
     else if (!NEVER.test(`${o.name} ${o.name_en ?? ""}`)) add({ ...o, origin: "osm", on_osm: true });
   }
+  all.forEach(unshelve);
   return all;
 }
 
@@ -143,7 +178,9 @@ function categoriesOf(w: WikiPlace): Bucket[] {
 function isVisit(w: WikiPlace): boolean {
   const names = text(w);
   if (NEVER.test(names) || [w.title_en, w.title_ko].some((t) => t && SAME_SITE.test(t))) return false;
-  if (isIconic(names) || isMarquee(names)) return true;
+  if (isMarquee(names)) return true;
+  if (NOT_A_PLACE.test(`${names} ${w.description ?? ""}`)) return false;
+  if (isIconic(names)) return true;
   if (isWikiBlocked(names) || NOT_A_VISIT.test(`${names} ${w.description ?? ""}`)) return false;
   return categoriesOf(w).length > 0;
 }

@@ -191,7 +191,7 @@ const MARQUEE_RE =
 const ICONIC_RE = new RegExp(
   [
     // 스페인/바르셀로나
-    "sagrada\\s*fam", "사그라다", "park\\s*güell", "park\\s*guell", "구엘", "casa\\s*batll", "casa\\s*mil", "카사\\s*바트요", "la\\s*rambla", "montjuïc|montjuic",
+    "sagrada\\s*fam", "사그라다", "park\\s*güell", "park\\s*guell", "구엘", "casa\\s*batll", "casa\\s*mil", "^la\\s*pedrera", "카사\\s*밀라", "카사\\s*바트요", "la\\s*rambla", "^\\s*montju[iï]c\\s*$",
     // 프랑스/파리
     "eiffel", "에펠", "louvre", "루브르", "notre[-\\s]?dame", "노트르담", "arc\\s*de\\s*triomphe", "개선문", "versailles", "베르사유", "sacr[eé][-\\s]?c[oœ]ur",
     // 이탈리아/로마·기타

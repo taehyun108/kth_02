@@ -1,11 +1,11 @@
-import type { GeoPoint, Poi, Restaurant, Hotel } from "@/core/types/domains";
+import type { GeoPoint, PlaceDetails, Poi, Restaurant, Hotel } from "@/core/types/domains";
 import type { Source, VerifiedFact } from "@/core/types/verified-fact";
 import type { Comparator, Observation } from "@/core/verification/observation";
 import { verify } from "@/core/verification/verifier";
 import { TOLERANCE } from "@/core/verification/tolerance";
 import { haversineMeters } from "@/lib/geo";
 import { sameName } from "@/lib/place-name";
-import { practicalInfo, type OsmTags } from "./place-details";
+import { openAccessKind, practicalInfo, type OsmTags } from "./place-details";
 import { timePrefFromCategories } from "./poi-select";
 import type { VoyageListing } from "./wikivoyage-parse";
 
@@ -29,6 +29,8 @@ export interface PoiSeed {
   origin?: "osm" | "wiki";
   /** Wikipedia 요약 설명(추천 사유 근거). */
   description?: string;
+  /** 위키백과 문서의 대표 사진 파일. */
+  image?: string;
   /** OSM 에도 존재(현존·구글지도 검색 가능성). */
   on_osm?: boolean;
   /** 종일 체류형(테마파크 등). */
@@ -118,12 +120,17 @@ export function buildPoiFacts(seeds: PoiSeed[], ctx: FactContext = {}): Verified
       ...(info.hours ? { opening_hours: info.hours } : {}),
       ...(info.fee !== undefined ? { admission_fee_local: info.fee } : {}),
       ...(seed.categories ? { categories: seed.categories } : {}),
-      time_pref: timePrefFromCategories(seed.categories),
+      time_pref: /magic fountain|마법의 분수|night market|야시장|light show/i.test(`${seed.name} ${seed.name_en ?? ""} ${seed.name_ko ?? ""}`)
+        ? "evening"
+        : timePrefFromCategories(seed.categories),
       ...(seed.description ? { description: seed.description } : {}),
       ...(seed.on_osm !== undefined ? { on_osm: seed.on_osm } : {}),
       ...(seed.all_day ? { all_day: true } : {}),
       ...(seed.wikidata ? { wikidata: seed.wikidata } : {}),
-      details: info.details,
+      ...(seed.title_ko ? { wiki_title: seed.title_ko } : {}),
+      ...(seed.title_en ? { wiki_title_en: seed.title_en } : {}),
+      ...imageFile(seed),
+      details: withOpenAccess(info.details, seed),
     };
     const obs: Observation<Poi>[] = [];
     const see = (source: Omit<Source, "retrieved_at">, location: GeoPoint) =>
@@ -145,6 +152,23 @@ export function buildPoiFacts(seeds: PoiSeed[], ctx: FactContext = {}): Verified
     const tolerance = seed.wikidata ? 600 : 400;
     return verify<Poi>(obs, { comparator: placeComparator(tolerance), tolerance });
   });
+}
+
+/** 여행 안내나 지도에 사진 파일이 적혀 있으면 그것을 쓴다. */
+function imageFile(seed: { image?: string; voyage?: VoyageListing; tags?: OsmTags }): { image_file?: string } {
+  const file = seed.image ?? seed.voyage?.image ?? /^File:(.+)$/i.exec(seed.tags?.["wikimedia_commons"] ?? "")?.[1];
+  return file ? { image_file: file } : {};
+}
+
+/** 문이 없는 야외 장소는 영업시간·요금이 '없는' 것이지 '모르는' 것이 아니다. 자료에 값이 있으면 그 값을 쓴다. */
+function withOpenAccess(d: PlaceDetails, seed: PoiSeed): PlaceDetails {
+  const kind = openAccessKind(seed);
+  if (!kind || seed.tags?.["opening_hours"] || seed.voyage?.hours || (d.price && d.price !== "무료")) return d;
+  return {
+    ...d,
+    hours_note: `누구나 드나드는 ${kind}, 정해진 시간 없음`,
+    ...(d.price ? {} : { price: "무료", price_source: "공개된 야외 장소" }),
+  };
 }
 
 const osmUrl = (at: GeoPoint) => `https://www.openstreetmap.org/?mlat=${at.lat}&mlon=${at.lng}#map=18/${at.lat}/${at.lng}`;
@@ -174,6 +198,8 @@ export function buildRestaurantFacts(seeds: RestaurantSeed[], ctx: FactContext =
       ...(info.hours ? { opening_hours: info.hours } : {}),
       ...(seed.price_level !== undefined ? { price_level: seed.price_level } : {}),
       ...(seed.cuisine ? { cuisine: seed.cuisine } : {}),
+      ...(seed.tags?.["wikidata"] ? { wikidata: seed.tags["wikidata"] } : {}),
+      ...imageFile(seed),
       details: info.details,
     };
     const obs: Observation<Restaurant>[] = [
