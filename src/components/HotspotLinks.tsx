@@ -37,7 +37,7 @@ export function HotspotLinks({ itinerary }: { itinerary: Itinerary }) {
   );
 }
 
-function Chip({ href, label }: { href: string; label: string }) {
+export function Chip({ href, label }: { href: string; label: string }) {
   return (
     <a
       href={href}

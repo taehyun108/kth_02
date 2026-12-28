@@ -3,7 +3,7 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import type { Itinerary } from "@/core/types/itinerary";
 import type { VerifiedFact } from "@/core/types/verified-fact";
-import { cityKo, type Destination } from "@/catalog";
+import { cityKo, type Destination, type Place } from "@/catalog";
 import { BudgetBreakdown } from "@/components/BudgetBreakdown";
 import { ConceptSummary } from "@/components/ConceptSummary";
 import { FlightLinks } from "@/components/FlightLinks";
@@ -16,6 +16,7 @@ import { VerificationReport } from "@/components/VerificationReport";
 import { WeatherStrip } from "@/components/WeatherStrip";
 import { krw } from "@/lib/format";
 import { HowToGo } from "./DestinationDetail";
+import { PlaceAccess } from "./PlaceDetail";
 
 const GoogleMap = dynamic(() => import("@/components/GoogleMap").then((m) => m.GoogleMap), {
   loading: () => <div className="h-[420px] animate-pulse rounded-lg bg-line" />,
@@ -31,8 +32,16 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["v"];
 
-/** 완성된 일정: 요약 + 탭. dest 는 카탈로그 여행지로 만들었을 때만 있다. */
-export function TripResult({ itinerary: it, dest }: { itinerary: Itinerary; dest: Destination | undefined }) {
+/** 완성된 일정: 요약 + 탭. dest·place 는 목록에서 고른 여행지일 때만 있다. */
+export function TripResult({
+  itinerary: it,
+  dest,
+  place,
+}: {
+  itinerary: Itinerary;
+  dest: Destination | undefined;
+  place: Place | undefined;
+}) {
   const [tab, setTab] = useState<Tab>("timeline");
   const [panel, setPanel] = useState<SourcePanelData | null>(null);
   const select = (fact: VerifiedFact<unknown>, title: string) => setPanel({ title, fact });
@@ -89,8 +98,9 @@ export function TripResult({ itinerary: it, dest }: { itinerary: Itinerary; dest
       {tab === "access" && (
         <>
           {dest && <HowToGo dest={dest} origin={it.query.origin} startDate={it.query.start_date} />}
+          {place && <PlaceAccess place={place} origin={it.query.origin} startDate={it.query.start_date} />}
           <Transfers transfers={it.transfers} onSelect={select} />
-          <FlightLinks itinerary={it} />
+          {(place?.cc !== "KR" || place.air) && <FlightLinks itinerary={it} />}
         </>
       )}
       {tab === "budget" && <BudgetBreakdown budget={it.budget} onSelect={select} />}

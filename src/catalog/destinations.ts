@@ -361,7 +361,7 @@ export const DESTINATIONS: Destination[] = [
   },
   {
     id: "taipei",
-    region: "asia",
+    region: "china",
     title: "타이베이",
     tagline: "오래된 사원과 고궁 유물, 저녁에는 중산 골목과 야시장",
     cities: ["Taipei"],
@@ -463,7 +463,7 @@ export const DESTINATIONS: Destination[] = [
   },
   {
     id: "danang",
-    region: "asia",
+    region: "seasia",
     title: "다낭 · 호이안",
     tagline: "등불 켜진 옛 무역항 호이안과 밤이 즐거운 다낭 강변",
     cities: ["Da Nang"],
@@ -576,7 +576,7 @@ export const DESTINATIONS: Destination[] = [
   },
   {
     id: "bangkok",
-    region: "asia",
+    region: "seasia",
     title: "방콕",
     tagline: "강가의 왕궁과 사원, 그리고 막 문을 연 미술관과 공중정원",
     cities: ["Bangkok"],
