@@ -219,3 +219,21 @@ describe("runPipeline", () => {
     expect(it.notes[0]).toContain("컨텍스트");
   });
 });
+
+describe("담은 장소", () => {
+  it("추천이 없어도 담은 곳으로 일정을 짜고, 못 넣은 곳은 알려준다", async () => {
+    const spots = ["marble-mountains", "son-tra-market"];
+    const q: TripQuery = { ...query, country: "Vietnam", destinations: ["Da Nang"], spots, airfare_krw: 300_000 };
+    const it2 = await runPipeline(q, deps([]));
+    const items = it2.days.flatMap((d) => d.items);
+    expect(items.map((i) => i.name)).toContain("The Marble Mountains");
+    const market = items.find((i) => i.name === "Son Tra Night Market");
+    expect(market && market.start >= "18:00").toBe(true);
+    expect(it2.budget.lines.find((l) => l.category === "flight")?.amount_krw.value).toBe(600_000);
+
+    // 낮 비행기로 떠나는 당일 일정에는 18시 야시장이 들어갈 수 없다
+    const short = await runPipeline({ ...q, end_date: q.start_date, departure_time: "16:00" }, deps([]));
+    expect(short.days.flatMap((d) => d.items.map((i) => i.name))).not.toContain("Son Tra Night Market");
+    expect(short.notes.join()).toContain("손짜 야시장");
+  });
+});

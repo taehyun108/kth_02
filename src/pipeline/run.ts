@@ -15,10 +15,12 @@ import type { Place } from "@/planner/cluster";
 import type { GeoPoint } from "@/core/types/domains";
 import { hasSourcedValue } from "@/core/types/verified-fact";
 import { haversineMeters } from "@/lib/geo";
-import { assembleDay, summarize, type DayAssemblyInput } from "@/planner/assemble";
+import { assembleDay, canHostPoi, summarize, type DayAssemblyInput } from "@/planner/assemble";
+import { flightWindow } from "@/planner/flight-window";
 import { estimateBudget } from "@/planner/budget";
 import { planTransfers, type CityNode } from "@/agents/transfer-agent";
 import { dayCount, allocateNights } from "@/agents/schema";
+import { mergePicks, pickedSpots, spotFact } from "@/catalog";
 
 /**
  * 파이프라인 의존성. 수집 에이전트는 내부에서 verifier 를 거쳐 VerifiedFact 를
@@ -103,6 +105,14 @@ export async function runPipeline(query: TripQuery, deps: PipelineDeps): Promise
     if (b.ctx === null) notes.push(`'${b.city}' 컨텍스트 조회 실패로 해당 도시 일정을 비웠습니다.`);
   }
 
+  const placed = new Set(days.flatMap((d) => d.items.map((i) => i.name)));
+  const missed = cityNames.flatMap((c) => pickedSpots(query.spots, c)).filter((s) => !placed.has(s.name));
+  if (missed.length > 0) {
+    notes.push(
+      `담은 곳 중 시간이나 휴무일이 맞지 않아 넣지 못한 곳: ${missed.map((s) => s.name_ko).join(", ")}. 날짜를 늘리거나 다른 장소를 빼면 들어갈 수 있습니다.`,
+    );
+  }
+
   // 도시 간 이동방법
   const cityNodes: CityNode[] = resolved.map((b) => ({ name: b.city, center: b.ctx!.center }));
   const transfers = planTransfers(cityNodes);
@@ -120,6 +130,7 @@ export async function runPipeline(query: TripQuery, deps: PipelineDeps): Promise
     party: query.party,
     domestic,
     ...(query.budget_krw !== undefined ? { budget_krw: query.budget_krw } : {}),
+    ...(query.airfare_krw !== undefined ? { airfare_krw: query.airfare_krw } : {}),
   };
   let budget = estimateBudget({ ...baseBudgetInput, tier: "standard" });
   // 예산 초과 시 최소비용으로 재구성
@@ -169,7 +180,7 @@ async function buildCity(
     return { city, ctx: null, pois: [], food: [], hotels: [], weather: [], days: dates.map((d) => emptyDay(d, city)) };
   }
 
-  const [pois, food, hotels, weather] = await Promise.all([
+  const [discovered, food, hotels, weather] = await Promise.all([
     safe(() => deps.collectPois(ctx, query), [] as VerifiedFact<Poi>[], 26_000), // 관광지 수집 우선(넉넉히)
     safe(() => deps.collectFood(ctx, query), [] as VerifiedFact<Restaurant>[], 16_000),
     safe(() => deps.collectHotels(ctx, query), [] as VerifiedFact<Hotel>[], 14_000),
@@ -180,6 +191,8 @@ async function buildCity(
     ),
   ]);
 
+  // 사용자가 담은 장소를 먼저 넣고, 남는 자리를 자동 추천으로 채운다.
+  const pois = mergePicks(pickedSpots(query.spots, city).map(spotFact), discovered, block);
   const renderablePois = pois.filter(hasSourcedValue);
   const renderableFood = food.filter(hasSourcedValue);
   const places: Place[] = renderablePois.map((f, i) => ({
@@ -189,16 +202,33 @@ async function buildCity(
   }));
   // 라우팅(이동시간 매트릭스)은 외부 API(OSRM) 의존 → 느리거나 실패해도 일정이 비지
   // 않도록 상한(12s) + 네트워크 불필요 폴백(순차 균등 배정)을 둔다.
-  const route: RoutePlan = places.length > 0
-    ? await safe(() => deps.buildRoute(places, block, primaryMode), fallbackRoute(places, block), 12_000)
+  // 사용자가 입력한 항공편 시각 → 여행 첫날/마지막 날의 가능 시간
+  const windows = dates.map((date) =>
+    flightWindow(
+      {
+        arrival: date === query.start_date ? query.arrival_time : undefined,
+        departure: date === query.end_date ? query.departure_time : undefined,
+      },
+      ctx.country_code === "KR",
+    ),
+  );
+  // 관광할 시간이 없는 날(심야 도착·이른 출국)에는 관광지를 배정하지 않고 나머지 날로 모은다.
+  const poiDays = windows.flatMap((w, i) => (canHostPoi(w.firstDayStartMin, w.lastDayEndMin) ? [i] : []));
+  const route: RoutePlan = places.length > 0 && poiDays.length > 0
+    ? await safe(
+        () => deps.buildRoute(places, poiDays.length, primaryMode),
+        fallbackRoute(places, poiDays.length),
+        12_000,
+      )
     : { days: [], estimated: true, source_name: "" };
   const poiById = new Map(places.map((p, i) => [p.id, renderablePois[i]!] as const));
   // 식당 풀(품질 순위 보존) — 각 날의 관광 동선 근처의 상위 맛집을 배정한다.
-  const foodPool = renderableFood.map((f, i) => ({ fact: f, rank: i }));
+  const foodPool: { fact: VerifiedFact<Restaurant>; rank: number }[] = renderableFood.map((f, i) => ({ fact: f, rank: i }));
 
   const days: ItineraryDay[] = dates.map((date, localIdx) => {
     const weekday = new Date(date + "T00:00:00Z").getUTCDay();
-    const dayRoute = route.days[localIdx];
+    const dayRoute = route.days[poiDays.indexOf(localIdx)];
+    const window = windows[localIdx]!;
     const orderedPois = (dayRoute?.ordered_place_ids ?? []).map((id) => poiById.get(id)!).filter(Boolean);
     const legMinutes = (dayRoute?.leg_seconds ?? orderedPois.map(() => 0)).map((s) => Math.round(s / 60));
     // 그날 방문지 중심 → 근처의 (품질+근접) 상위 식당 2곳(점심·저녁) 배정
@@ -215,8 +245,18 @@ async function buildCity(
       legSource: route.source_name || "n/a",
       ...(meals[0] ? { lunch: meals[0] } : {}),
       ...(meals[1] ? { dinner: meals[1] } : {}),
+      ...(window.firstDayStartMin !== undefined ? { firstDayStartMin: window.firstDayStartMin } : {}),
+      ...(window.lastDayEndMin !== undefined ? { lastDayEndMin: window.lastDayEndMin } : {}),
     };
-    return assembleDay(input);
+    const day = assembleDay(input);
+    // 항공편 때문에 못 쓴 식당은 풀에 되돌려 다른 날에 쓸 수 있게 한다.
+    for (const fact of meals) {
+      if (!day.items.some((it) => it.place === fact)) {
+        foodPool.push({ fact, rank: renderableFood.findIndex((f) => f === fact) });
+      }
+    }
+    const noTime = poiDays.includes(localIdx) ? [] : ["관광할 시간이 없어 관광지를 배정하지 않았습니다."];
+    return { ...day, warnings: [...window.notes, ...noTime, ...day.warnings] };
   });
 
   return { city, ctx, pois, food, hotels, weather, days };

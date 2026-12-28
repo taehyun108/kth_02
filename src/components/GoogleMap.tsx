@@ -1,6 +1,7 @@
 "use client";
 import type { Itinerary } from "@/core/types/itinerary";
 import type { GeoPoint } from "@/core/types/domains";
+import { cityKo } from "@/catalog";
 import { DAY_COLORS } from "./Timeline";
 import { googleMapsEmbed, googleMapsDirections, type LatLng } from "@/lib/format";
 
@@ -37,16 +38,16 @@ export function GoogleMap({ itinerary }: { itinerary: Itinerary }) {
               href={googleMapsDirections(stops, mode)}
               target="_blank"
               rel="noreferrer"
-              className="flex items-center justify-between rounded-lg border border-black/10 px-3 py-2 text-sm hover:bg-black/5 dark:border-white/10 dark:hover:bg-white/5"
+              className="flex items-center justify-between panel px-3 py-2 text-sm hover:bg-black/5 dark:border-white/10 dark:hover:bg-white/5"
             >
               <span className="flex items-center gap-2">
                 <span
                   className="inline-block h-3 w-3 rounded-full"
                   style={{ background: DAY_COLORS[di % DAY_COLORS.length] }}
                 />
-                Day {di + 1} · {day.city} 동선 ({stops.length}곳)
+                {di + 1}일차 {cityKo(day.city)} 동선 ({stops.length}곳)
               </span>
-              <span className="text-blue-600 dark:text-blue-400">🗺️ 구글지도에서 열기 ↗</span>
+              <span className="text-brand">구글지도에서 열기 ↗</span>
             </a>
           );
         })}

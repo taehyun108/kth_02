@@ -1,0 +1,239 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import type { TripQuery } from "@/agents/types";
+import type { Itinerary } from "@/core/types/itinerary";
+import { CATALOG_CHECKED_AT, cityKo, DESTINATIONS, findDestination, type Destination } from "@/catalog";
+import { krw } from "@/lib/format";
+import { addDays, manwon, previewBudget } from "@/lib/trip";
+import { CustomCities } from "./CustomCities";
+import { DestinationDetail } from "./DestinationDetail";
+import { DestinationPicker } from "./DestinationPicker";
+import { TripForm, type TripFormState } from "./TripForm";
+import { TripResult } from "./TripResult";
+
+/** 카탈로그 항공료를 조회한 출발지. 다른 공항이면 참고가를 쓰지 않는다. */
+const SEOUL_AIRPORTS = ["ICN", "GMP", "SEL"];
+
+const LINE_LABEL: Record<string, string> = {
+  flight: "왕복 항공",
+  lodging: "숙박",
+  food: "식사",
+  local_transport: "현지 교통",
+};
+
+/** 여행사 화면: 여행지 고르기 → 상품 상세·조건 → 완성된 일정. */
+export function Agency({ defaultStart }: { defaultStart: string }) {
+  const first = DESTINATIONS[0]!;
+  const [destId, setDestId] = useState(first.id);
+  const [spots, setSpots] = useState<string[]>(first.spots.map((s) => s.id));
+  const [custom, setCustom] = useState({ country: "", cities: [""] });
+  const [form, setForm] = useState<TripFormState>({
+    origin: first.flight.from,
+    start: defaultStart,
+    nights: first.recommended_nights,
+    adults: 2,
+    children: 0,
+    style: ["history", "food"],
+    transport: "transit",
+    airfare: first.flight.fare_mid_krw,
+    budget: 0,
+    arrival_time: "",
+    departure_time: "",
+    concept: "",
+  });
+  const detailRef = useRef<HTMLDivElement>(null);
+  const resultRef = useRef<HTMLElement>(null);
+
+  const dest = findDestination(destId);
+  const cities = dest ? dest.cities : custom.cities.map((c) => c.trim()).filter(Boolean);
+  const minNights = Math.max(0, cities.length - 1);
+
+  const plan = useMutation({
+    mutationFn: async (v: { query: TripQuery; dest: Destination | undefined }) => {
+      const res = await fetch("/api/plan", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(v.query),
+      });
+      const body = (await res.json().catch(() => ({}))) as Itinerary & {
+        error?: string;
+        timeout?: boolean;
+        issues?: { message: string }[];
+      };
+      if (res.ok) return { itinerary: body as Itinerary, dest: v.dest };
+      if (res.status === 429) throw new Error("요청이 많습니다. 1분 뒤에 다시 시도해 주세요.");
+      if (res.status === 422) throw new Error(`여행 조건을 확인해 주세요. ${body.issues?.[0]?.message ?? ""}`);
+      if (body.timeout && body.error) throw new Error(body.error);
+      throw new Error("일정을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.");
+    },
+  });
+
+  useEffect(() => {
+    if (plan.status !== "idle") resultRef.current?.scrollIntoView({ block: "start" });
+  }, [plan.status]);
+
+  const patch = (p: Partial<TripFormState>) => {
+    setForm((f) => {
+      const next = { ...f, ...p };
+      // 참고가를 그대로 두고 출발지만 바꾸면 그 공항의 요금이 아니므로 비운다.
+      if (p.origin !== undefined && dest && f.airfare === dest.flight.fare_mid_krw && !SEOUL_AIRPORTS.includes(p.origin.trim().toUpperCase())) {
+        next.airfare = 0;
+      }
+      return next;
+    });
+  };
+
+  const choose = (id: string) => {
+    const d = findDestination(id);
+    setDestId(id);
+    setSpots(d ? d.spots.map((s) => s.id) : []);
+    setForm((f) => {
+      const fromSeoul = SEOUL_AIRPORTS.includes(f.origin.trim().toUpperCase());
+      return {
+        ...f,
+        origin: fromSeoul ? (d?.flight.from ?? "ICN") : f.origin,
+        nights: d?.recommended_nights ?? f.nights,
+        airfare: d && fromSeoul ? d.flight.fare_mid_krw : 0,
+      };
+    });
+    requestAnimationFrame(() => detailRef.current?.scrollIntoView({ block: "start" }));
+  };
+
+  const nights = Math.max(form.nights, minNights);
+  const preview = previewBudget({
+    nights,
+    party: { adults: form.adults, children: form.children },
+    airfare_krw: form.airfare,
+    domestic: dest?.region === "korea",
+  });
+  const usesReference = dest !== undefined && form.airfare === dest.flight.fare_mid_krw;
+  const airfareHint = usesReference
+    ? `${CATALOG_CHECKED_AT}에 조회한 직항 요금의 중간값입니다. 확인한 요금이 있으면 바꿔 주세요.`
+    : form.airfare
+      ? "입력한 요금으로 계산합니다."
+      : "비워 두면 합계에 항공료가 빠집니다.";
+
+  const submit = () => {
+    if (plan.isPending || cities.length === 0) return;
+    const country = dest?.country ?? custom.country.trim();
+    plan.mutate({
+      dest,
+      query: {
+        origin: form.origin.trim() || "ICN",
+        ...(country ? { country } : {}),
+        destinations: cities,
+        start_date: form.start,
+        end_date: addDays(form.start, nights),
+        ...(form.arrival_time ? { arrival_time: form.arrival_time } : {}),
+        ...(form.departure_time ? { departure_time: form.departure_time } : {}),
+        party: { adults: form.adults, children: form.children },
+        ...(form.budget ? { budget_krw: form.budget } : {}),
+        style: form.style,
+        transport: [form.transport],
+        ...(form.concept.trim() ? { concept: form.concept.trim() } : {}),
+        ...(spots.length ? { spots } : {}),
+        ...(form.airfare ? { airfare_krw: form.airfare } : {}),
+      },
+    });
+  };
+
+  const title = dest ? dest.title : cities.map(cityKo).join(" · ") || "다른 도시";
+  const cta = plan.isPending ? "일정 만드는 중" : "일정 만들기";
+
+  return (
+    <>
+      <div className="mx-auto max-w-6xl space-y-12 px-4 pt-8 pb-32 lg:pb-16">
+        <DestinationPicker selected={destId} onSelect={choose} />
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+          className="grid gap-8 lg:grid-cols-[1fr_22rem] lg:items-start"
+        >
+          <div ref={detailRef} className="min-w-0 scroll-mt-4">
+            {dest ? (
+              <DestinationDetail
+                dest={dest}
+                spots={spots}
+                onToggle={(id) => setSpots((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))}
+                origin={form.origin}
+                startDate={form.start}
+              />
+            ) : (
+              <CustomCities country={custom.country} cities={custom.cities} onChange={setCustom} />
+            )}
+          </div>
+
+          <aside id="conditions" className="panel scroll-mt-4 p-4 sm:p-5 lg:sticky lg:top-4">
+            <h2 className="text-xl font-bold">여행 조건</h2>
+            <p className="mt-0.5 mb-4 text-sm text-muted">
+              {title}
+              {dest && `, 담은 곳 ${spots.length}곳`}
+            </p>
+            <TripForm form={{ ...form, nights }} onChange={patch} minNights={minNights} airfareHint={airfareHint} />
+            <dl className="mt-4 space-y-1.5 border-t border-line pt-4 text-sm">
+              {preview.lines.map((l) => (
+                <div key={l.category} className="flex justify-between">
+                  <dt className="text-muted">{LINE_LABEL[l.category] ?? l.label}</dt>
+                  <dd className="tabular-nums">{krw(l.amount_krw.value ?? 0)}</dd>
+                </div>
+              ))}
+              <div className="flex items-baseline justify-between border-t border-line pt-2 font-bold">
+                <dt>예상 합계</dt>
+                <dd className="text-lg tabular-nums">{krw(preview.total_krw)}</dd>
+              </div>
+            </dl>
+            <p className="mt-1 text-xs text-muted">
+              숙박·식사·현지 교통은 계획용 가정치입니다.{!form.airfare && " 항공료는 빠져 있습니다."} 입장료
+              {cities.length > 1 && "와 도시 간 이동비"}는 일정이 나온 뒤 더합니다.
+            </p>
+            <button
+              type="submit"
+              disabled={plan.isPending || cities.length === 0}
+              className="mt-4 hidden h-12 w-full rounded-md bg-cta font-bold text-white disabled:opacity-60 lg:block"
+            >
+              {cta}
+            </button>
+          </aside>
+
+          {/* 휴대폰: 합계와 버튼을 화면 아래에 고정 */}
+          <div className="fixed inset-x-0 bottom-0 z-10 flex items-center gap-3 border-t border-line bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
+            <a href="#conditions" className="min-w-0 flex-1">
+              <span className="block truncate text-xs text-muted">
+                {title} {nights}박 {nights + 1}일, {form.adults + form.children}명
+              </span>
+              <span className="font-bold tabular-nums">{manwon(preview.total_krw)}</span>
+              <span className="ml-1.5 text-xs text-brand underline underline-offset-2">조건 바꾸기</span>
+            </a>
+            <button
+              type="submit"
+              disabled={plan.isPending || cities.length === 0}
+              className="h-12 shrink-0 rounded-md bg-cta px-5 font-bold text-white disabled:opacity-60"
+            >
+              {cta}
+            </button>
+          </div>
+        </form>
+
+        <section ref={resultRef} aria-live="polite" className="scroll-mt-4">
+          {plan.isPending && (
+            <div className="panel p-6">
+              <p className="text-lg font-bold">{title} 일정을 만들고 있습니다</p>
+              <p className="mt-1 text-sm text-muted">장소와 식당, 날씨를 조회하고 동선을 짭니다. 길면 1분 가까이 걸립니다.</p>
+              <div className="mt-4 h-24 animate-pulse rounded-md bg-line" />
+            </div>
+          )}
+          {plan.isError && (
+            <p role="alert" className="rounded-lg bg-hot-soft p-4 text-hot">
+              {plan.error.message}
+            </p>
+          )}
+          {plan.data && <TripResult itinerary={plan.data.itinerary} dest={plan.data.dest} />}
+        </section>
+      </div>
+    </>
+  );
+}

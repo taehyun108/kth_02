@@ -14,7 +14,9 @@ import {
 } from "@/lib/format";
 import { recommendReason, menuHint, localeMenu } from "@/lib/recommend";
 import type { Restaurant } from "@/core/types/domains";
+import { cityKo } from "@/catalog";
 
+const MODE_KO: Record<string, string> = { walk: "도보", transit: "대중교통", car: "차량" };
 const DAY_COLORS = ["#2563eb", "#db2777", "#059669", "#d97706", "#7c3aed", "#0891b2", "#dc2626"];
 
 /** 일정 타임라인 (§8-1). 일자별 카드 + 항목별 신뢰도 배지 + 클릭 시 출처. */
@@ -32,15 +34,15 @@ export function Timeline({
   return (
     <div className="space-y-4">
       {days.map((day, di) => (
-        <div key={di} className="rounded-lg border border-black/10 dark:border-white/10">
-          <div
-            className="flex items-center justify-between rounded-t-lg px-4 py-2 text-white"
-            style={{ background: DAY_COLORS[di % DAY_COLORS.length] }}
-          >
-            <h3 className="font-semibold">
-              Day {di + 1} · {day.city} · {day.date} ({weekdayKo(day.weekday)})
+        <div key={di} className="panel">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 rounded-t-lg bg-brand-soft px-4 py-3">
+            <h3 className="font-bold text-brand">
+              {di + 1}일차 {cityKo(day.city)}
+              <span className="ml-2 text-sm font-normal text-muted">
+                {day.date.slice(5).replace("-", ".")} ({weekdayKo(day.weekday)})
+              </span>
             </h3>
-            <span className="text-xs opacity-90">
+            <span className="text-xs text-muted">
               활동 {minutesLabel(day.total_activity_minutes)} · 이동{" "}
               {minutesLabel(day.total_travel_minutes)} ({Math.round(day.travel_ratio * 100)}%)
             </span>
@@ -48,7 +50,7 @@ export function Timeline({
 
           <ol className="divide-y divide-black/5 dark:divide-white/5">
             {day.items.length === 0 && (
-              <li className="px-4 py-3 text-sm opacity-60">
+              <li className="px-4 py-3 text-sm text-muted">
                 검증된 일정 항목이 없습니다.
               </li>
             )}
@@ -56,7 +58,7 @@ export function Timeline({
               <li key={ii} className="px-4 py-3">
                 {item.travel_from_prev && item.travel_from_prev.minutes > 0 && (
                   <div className="mb-1 text-xs opacity-60">
-                    ↓ {item.travel_from_prev.mode} {minutesLabel(item.travel_from_prev.minutes)}
+                    ↓ {MODE_KO[item.travel_from_prev.mode] ?? item.travel_from_prev.mode} {minutesLabel(item.travel_from_prev.minutes)}
                     {item.travel_from_prev.estimated ? " (추정)" : ""} · {item.travel_from_prev.source_name}
                   </div>
                 )}
@@ -68,6 +70,7 @@ export function Timeline({
                     ? googleMapsPlaceAt(sname, { lat: loc.lat, lng: loc.lng })
                     : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(sname)}`;
                   const reason = recommendReason(item.place.value, item.kind, item.place.confidence);
+                  const pick = item.place.value && "pick" in item.place.value ? item.place.value.pick : undefined;
                   // 한국인 여행자 기준 추천 메뉴: 요리 종류 대표 메뉴 → 없으면 지역 명물
                   const menu =
                     item.kind === "food"
@@ -75,7 +78,7 @@ export function Timeline({
                       : null;
                   return (
                     <>
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="items-center justify-between gap-2 sm:flex">
                       <div className="min-w-0">
                         <span className="mr-2 text-sm tabular-nums opacity-70">
                           {item.start}–{item.end}
@@ -90,16 +93,25 @@ export function Timeline({
                           {item.kind === "food" ? "🍽 " : "📍 "}
                           {disp}
                         </a>
+                        {pick && (
+                          <span
+                            className={`ml-2 rounded px-1.5 py-0.5 text-xs ${
+                              pick === "hot" ? "bg-hot-soft text-hot" : "bg-brand-soft text-brand"
+                            }`}
+                          >
+                            {pick === "hot" ? "요즘 뜨는 곳" : "전통 명소"}
+                          </span>
+                        )}
                       </div>
-                      <div className="flex shrink-0 items-center gap-2">
+                      <div className="mt-1 flex shrink-0 items-center gap-2 sm:mt-0">
                         <a
-                          href={naverBlogSearch(`${sname} ${day.city}`)}
+                          href={naverBlogSearch(`${sname} ${cityKo(day.city)}`)}
                           target="_blank"
                           rel="noreferrer"
                           className="text-xs opacity-60 hover:opacity-100"
                           title="네이버 블로그 최신 후기"
                         >
-                          📝후기
+                          후기
                         </a>
                         <button onClick={() => onSelect(item.place, disp)} title="출처·검증 보기">
                           <ConfidenceBadge confidence={item.place.confidence} />
@@ -186,7 +198,7 @@ export function Timeline({
                                 className="text-xs opacity-60 hover:opacity-100"
                                 title="네이버 후기"
                               >
-                                📝후기
+                                후기
                               </a>
                               <a
                                 href={bookingSearch(`${sname} ${day.city}`, checkin, checkout, adults)}
@@ -204,12 +216,12 @@ export function Timeline({
                     </ul>
                   ) : (
                     <div className="mt-1 text-xs opacity-60">
-                      이 지역 OSM 등록 숙소를 찾지 못했습니다. 위 “전체 요금비교”로 검색하세요.
+                      가까운 숙소 정보를 불러오지 못했습니다. 전체 요금비교에서 찾아보세요.
                     </div>
                   )}
-                  <div className="mt-1 text-[11px] opacity-50">
-                    실존 숙소(OpenStreetMap)를 동선 근접 순으로 추천합니다. 무료 요금·리뷰 API 가 없어 요금·평점은 지어내지 않으며, 링크에서 확인하세요(§0).
-                  </div>
+                  {picks.length > 0 && (
+                    <div className="mt-1 text-xs text-muted">그날 동선에서 가까운 순서입니다. 요금과 평점은 링크에서 확인하세요.</div>
+                  )}
                 </li>
               );
             })()}

@@ -26,7 +26,7 @@ export function VerificationReport({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border border-black/10 p-4 dark:border-white/10">
+      <div className="panel p-4">
         <h3 className="mb-3 font-semibold">검증 등급 분포</h3>
         <div className="flex h-4 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
           <div className="bg-green-500" style={{ width: `${pct(s.high)}%` }} />
