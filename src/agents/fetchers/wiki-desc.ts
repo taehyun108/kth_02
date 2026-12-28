@@ -18,6 +18,7 @@ interface WikiQueryResp {
         title: string;
         extract?: string;
         description?: string;
+        pageimage?: string;
         missing?: string;
         langlinks?: { lang: string; "*": string }[];
       }
@@ -28,7 +29,13 @@ interface WikiQueryResp {
 export interface WikiDesc {
   description?: string; // 짧은 설명(위키데이터)
   extract?: string; // 첫 문단 요약(한국어 우선)
+  image?: string; // 문서 대표 사진(위키미디어 공용 파일 이름)
   title_ko?: string; // 한국어 위키백과 표제어(장소명 한국어 표기용)
+}
+
+export interface KoreanPage {
+  extract: string;
+  image?: string;
 }
 
 /** 제목 목록 → 제목별 설명 맵(한국어 우선, 없으면 영어). 배치(20개씩, 병렬). */
@@ -41,6 +48,7 @@ export async function wikiDescriptions(titles: string[]): Promise<Map<string, Wi
   interface EnRow {
     en?: string;
     description?: string;
+    image?: string;
     koTitle?: string;
   }
   const enByOrig = new Map<string, EnRow>();
@@ -57,7 +65,7 @@ export async function wikiDescriptions(titles: string[]): Promise<Map<string, Wi
         // lllimit=1 이면 20개 중 1개만 한국어 링크를 받아 나머지가 영어로 폴백된다 → max 필수.
         const url =
           `https://en.wikipedia.org/w/api.php?action=query&format=json&redirects=1` +
-          `&prop=extracts|description|langlinks&lllang=ko&lllimit=max` +
+          `&prop=extracts|description|langlinks|pageimages&piprop=name&pilimit=50&lllang=ko&lllimit=max` +
           `&exintro=1&explaintext=1&exlimit=max` +
           `&titles=${encodeURIComponent(chunk.join("|"))}`;
         const data = await fetchJson<WikiQueryResp>(url, { timeoutMs: 6_000 });
@@ -71,6 +79,7 @@ export async function wikiDescriptions(titles: string[]): Promise<Map<string, Wi
           byTitle.set(p.title, {
             ...(p.extract ? { en: tidyExtract(p.extract) } : {}),
             ...(p.description ? { description: p.description } : {}),
+            ...(p.pageimage ? { image: p.pageimage } : {}),
             ...(koTitle ? { koTitle } : {}),
           });
           if (koTitle) koTitles.add(koTitle);
@@ -92,10 +101,12 @@ export async function wikiDescriptions(titles: string[]): Promise<Map<string, Wi
   // 조립: 한국어 요약이 있으면 우선, 없으면 영어 요약. 한국어 표제어도 함께 전달.
   for (const [orig, row] of enByOrig.entries()) {
     const ko = row.koTitle ? koExtract.get(row.koTitle) : undefined;
-    const extract = ko ?? row.en;
+    const extract = ko?.extract ?? row.en;
+    const image = row.image ?? ko?.image;
     const desc: WikiDesc = {
       ...(extract ? { extract } : {}),
       ...(row.description ? { description: row.description } : {}),
+      ...(image ? { image } : {}),
       ...(row.koTitle ? { title_ko: row.koTitle } : {}),
     };
     if (desc.extract || desc.description || desc.title_ko) out.set(orig, desc);
@@ -103,9 +114,9 @@ export async function wikiDescriptions(titles: string[]): Promise<Map<string, Wi
   return out;
 }
 
-/** 한국어 위키백과 제목들 → 한국어 요약 맵(배치 병렬). */
-export async function fetchKoreanExtracts(koTitles: string[]): Promise<Map<string, string>> {
-  const out = new Map<string, string>();
+/** 한국어 위키백과 제목들 → 한국어 요약과 대표 사진(배치 병렬). */
+export async function fetchKoreanExtracts(koTitles: string[]): Promise<Map<string, KoreanPage>> {
+  const out = new Map<string, KoreanPage>();
   const uniq = [...new Set(koTitles)].filter(Boolean).slice(0, 60);
   const chunks: string[][] = [];
   for (let i = 0; i < uniq.length; i += 20) chunks.push(uniq.slice(i, i + 20));
@@ -114,16 +125,16 @@ export async function fetchKoreanExtracts(koTitles: string[]): Promise<Map<strin
     try {
       const url =
         `https://ko.wikipedia.org/w/api.php?action=query&format=json&redirects=1` +
-        `&prop=extracts&exintro=1&explaintext=1&exlimit=max` +
+        `&prop=extracts%7Cpageimages&piprop=name&pilimit=50&exintro=1&explaintext=1&exlimit=max` +
         `&titles=${encodeURIComponent(chunk.join("|"))}`;
       const data = await fetchJson<WikiQueryResp>(url, { timeoutMs: 6_000 });
       const alias = new Map<string, string>();
       for (const n of data.query?.normalized ?? []) alias.set(n.from, n.to);
       for (const r of data.query?.redirects ?? []) alias.set(r.from, r.to);
-      const byTitle = new Map<string, string>();
+      const byTitle = new Map<string, KoreanPage>();
       for (const p of Object.values(data.query?.pages ?? {})) {
         if (p.missing !== undefined || !p.extract) continue;
-        byTitle.set(p.title, tidyExtract(p.extract));
+        byTitle.set(p.title, { extract: tidyExtract(p.extract), ...(p.pageimage ? { image: p.pageimage } : {}) });
       }
       for (const orig of chunk) {
         const finalTitle = resolveAlias(orig, alias);

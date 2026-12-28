@@ -6,6 +6,7 @@ import { resolveContextFromCatalog, resolveContextOffline } from "@/agents/offli
 import { dateHolidaysReader } from "@/agents/offline/holidays";
 import { discoverRestaurants, discoverHotels, restaurantScore } from "@/agents/fetchers/osm-discovery";
 import { attachVoyageFood, buildRestaurantFacts, buildHotelFacts, type RestaurantSeed } from "@/agents/poi-build";
+import { addExtras } from "@/agents/fetchers/place-extras";
 import { officialSiteNames } from "@/agents/fetchers/official-site";
 import { voyageListings } from "@/agents/fetchers/wikivoyage";
 import type { VoyageListing } from "@/agents/wikivoyage-parse";
@@ -21,8 +22,9 @@ import { weatherAgent } from "@/agents/weather-agent";
 import { logisticsAgent } from "@/agents/logistics-agent";
 import { routeAgent } from "@/agents/route-agent";
 import { cachedVerify } from "@/db/repo";
-import { unverified } from "@/core/factory/make-fact";
-import type { CurrencyInfo as CurrencyInfoType, GeoPoint } from "@/core/types/domains";
+import { mapFact, unverified } from "@/core/factory/make-fact";
+import type { VerifiedFact } from "@/core/types/verified-fact";
+import type { CurrencyInfo as CurrencyInfoType, GeoPoint, Poi, Restaurant } from "@/core/types/domains";
 import { CurrencyInfoSchema, LogisticsInfoSchema } from "@/core/schema/domains.schema";
 
 /**
@@ -119,6 +121,7 @@ export function liveDeps(): PipelineDeps {
 
     confirmPlaces: async (facts) => {
       const at = new Date().toISOString();
+      const extras = addExtras(facts.map((f) => f.value!)).catch(() => facts.map((f) => f.value!));
       const checked = await Promise.all(
         facts.map(async (f) => {
           const v = f.value;
@@ -133,7 +136,8 @@ export function liveDeps(): PipelineDeps {
             : f;
         }),
       );
-      return checked;
+      const values = await extras;
+      return checked.map((f, i) => mapFact(f as VerifiedFact<Poi | Restaurant>, () => values[i]!) as typeof f);
     },
 
     collectHotels: async (ctx) => {

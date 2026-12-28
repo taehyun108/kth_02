@@ -246,26 +246,50 @@ function Stop({
       </a>
       {subtitle && <p className="text-xs text-muted">{subtitle}</p>}
 
+      {v.photo && (
+        <figure className="mt-3">
+          {/* eslint-disable-next-line @next/next/no-img-element -- 위키미디어가 크기를 맞춰 주는 사진 */}
+          <img
+            src={v.photo.url}
+            alt={title}
+            loading="lazy"
+            decoding="async"
+            className="aspect-[3/2] w-full rounded-lg bg-black/5 object-cover sm:max-w-md"
+            onError={(e) => e.currentTarget.parentElement?.setAttribute("hidden", "")}
+          />
+          <figcaption className="mt-1 text-xs text-muted">
+            <a href={v.photo.page} target="_blank" rel="noreferrer" className="underline">
+              사진 {[v.photo.credit, v.photo.license].filter(Boolean).join(", ")}
+            </a>
+          </figcaption>
+        </figure>
+      )}
+
       {intro ? (
         <p className="mt-2 text-sm leading-relaxed">{intro}</p>
       ) : (
         poi && categoryLabels(poi).length > 0 && <p className="mt-2 text-sm">{categoryLabels(poi).join("·")} 명소</p>
       )}
+      {v.facts && v.facts.length > 0 && (
+        <p className="mt-1 text-sm">
+          {v.facts.join(" · ")} <span className="text-xs text-muted">위키데이터</span>
+        </p>
+      )}
       {poi?.tip && <p className="mt-1 text-sm">💡 {poi.tip}</p>}
       {food && foodReason(food) && <p className="mt-2 text-sm">{foodReason(food)}</p>}
       {menu && <p className="text-sm text-muted">이런 메뉴가 대표적이에요: {menu}</p>}
 
-      <PlaceInfo place={v} weekday={day.weekday} kind={item.kind} />
+      <PlaceInfo place={v} weekday={day.weekday} kind={item.kind} mapUrl={googleMapsPlaceAt(sname, v.location)} />
 
       {(d.guide || d.directions) && (
-        <details className="mt-2 text-sm">
+        <details className="mt-2 text-sm" open={!!poi && (intro?.length ?? 0) < 60}>
           <summary className="cursor-pointer text-muted">여행 안내 더 보기 (영문)</summary>
           <div className="mt-1 space-y-1 leading-relaxed" lang="en">
             {d.guide && <p>{d.guide}</p>}
             {d.directions && <p>Getting there: {d.directions}</p>}
             {d.guide_url && (
               <a href={d.guide_url} target="_blank" rel="noreferrer" className="text-brand underline">
-                Wikivoyage
+                {d.guide_source ?? "Wikivoyage"}
               </a>
             )}
           </div>

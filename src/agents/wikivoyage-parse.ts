@@ -14,6 +14,8 @@ export interface VoyageListing {
   price?: string;
   directions?: string;
   content?: string;
+  /** 위키미디어 공용 사진 파일 이름. */
+  image?: string;
 }
 
 const TYPES = new Set(["see", "do", "buy", "eat", "drink"]);
@@ -29,7 +31,7 @@ export function parseListings(wikitext: string, page: string): VoyageListing[] {
     const f = fields(wikitext.slice(m.index + m[0].length, end - 2));
     re.lastIndex = end;
     const type = (m[1]!.toLowerCase() === "listing" ? f["type"] : m[1]!.toLowerCase()) ?? "";
-    const name = clean(f["name"]);
+    const name = clean(f["name"]).replace(/^(?:go to|wander(?: around| through)?|visit|walk (?:along|around|through)|take a walk in|see) (?:the )?/i, "");
     if (!TYPES.has(type) || !name) continue;
     const dead = /^\s*\{\{\s*dead link/i.test(wikitext.slice(end, end + 40));
     const lat = Number(f["lat"]);
@@ -49,6 +51,7 @@ export function parseListings(wikitext: string, page: string): VoyageListing[] {
       ...opt("price", clean(f["price"])),
       ...opt("directions", clean(f["directions"])),
       ...opt("content", clean(f["content"])),
+      ...opt("image", clean(f["image"]).replace(/^(?:File|Image):/i, "")),
     });
   }
   return out;
@@ -98,12 +101,17 @@ const ENTITY: Record<string, string> = {
   yen: "¥", euro: "€", pound: "£", mdash: "—", ndash: "–", nbsp: " ", amp: "&", quot: '"', rsquo: "’", lsquo: "‘",
 };
 
+const SYMBOL: Record<string, string> = { EUR: "€", JPY: "¥", CNY: "¥", USD: "US$", GBP: "£", KRW: "₩", THB: "฿" };
+
 function clean(s: string | undefined): string {
   if (!s) return "";
   return s
     .replace(/<!--[\s\S]*?-->/g, "")
     .replace(/<ref[\s\S]*?(<\/ref>|\/>)/gi, "")
     .replace(/<[^>]+>/g, " ")
+    .replace(/\{\{\s*([A-Z]{3})\s*\|\s*([\d.,]+(?:\s*[-–]\s*[\d.,]+)?)[^{}]*\}\}/g, (_, c: string, n: string) =>
+      SYMBOL[c] ? `${SYMBOL[c]}${n}` : `${n} ${c}`,
+    )
     .replace(/\{\{[^{}]*\}\}/g, "")
     .replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1")
     .replace(/\[https?:\/\/\S+\s+([^\]]+)\]/g, "$1")

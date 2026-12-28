@@ -24,23 +24,59 @@ export interface FetchJsonOptions {
   headers?: Record<string, string>;
 }
 
+/** 위키미디어는 한 번에 3건 이하로 요청해 달라고 한다. 넘치는 요청은 차례를 기다린다. */
+const WIKIMEDIA = /^https:\/\/[\w.-]+\.(wikipedia|wikidata|wikivoyage|wikimedia)\.org\//;
+const MAX_WIKIMEDIA = 3;
+let active = 0;
+const waiting: (() => void)[] = [];
+async function inTurn<T>(run: () => Promise<T>): Promise<T> {
+  if (active >= MAX_WIKIMEDIA) await new Promise<void>((r) => waiting.push(r));
+  else active++;
+  try {
+    return await run();
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else active--;
+  }
+}
+
 /** JSON GET. 실패 시 throw. retrieved_at 은 호출부에서 기록. */
 export async function fetchJson<T = unknown>(
   url: string,
   opts: FetchJsonOptions = {},
 ): Promise<T> {
+  return WIKIMEDIA.test(url) ? inTurn(() => getJson<T>(url, opts, true)) : getJson<T>(url, opts, false);
+}
+
+async function getJson<T>(url: string, opts: FetchJsonOptions, wikimedia: boolean): Promise<T> {
   ensureDispatcher();
+  const limit = opts.timeoutMs ?? 12_000;
+  const until = Date.now() + limit;
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 12_000);
-  try {
-    const res = await fetch(url, {
+  const timer = setTimeout(() => ctrl.abort(), limit);
+  const get = () =>
+    fetch(url, {
       signal: ctrl.signal,
       headers: {
         accept: "application/json",
-        "user-agent": "TripVerify/0.1 (+https://github.com/taehyun108/kth_01)",
+        "user-agent": "TripVerify/1.0 (https://github.com/taehyun108/kth_02)",
         ...opts.headers,
       },
+      // 백과사전 자료는 하루 동안 다시 묻지 않는다(요청 제한을 아끼고 빨라진다)
+      ...(wikimedia ? { next: { revalidate: 86_400 } } : {}),
     });
+  try {
+    let res = await get();
+    if (res.status === 429 || res.status === 503) {
+      // 서버가 기다리라고 한 만큼 기다렸다가 한 번만 다시 묻는다. 제한 시간을 넘기면 포기한다.
+      const wait = (Number(res.headers.get("retry-after")) || 5) * 1000;
+      if (Date.now() + wait < until - 500) {
+        await res.body?.cancel();
+        await new Promise((r) => setTimeout(r, wait));
+        res = await get();
+      }
+    }
     if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
     return (await res.json()) as T;
   } finally {

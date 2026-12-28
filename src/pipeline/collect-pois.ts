@@ -4,7 +4,7 @@ import type { Poi } from "@/core/types/domains";
 import type { VerifiedFact } from "@/core/types/verified-fact";
 import { attachOsm, mergeCandidates, pickCandidates, stillOpen, type WikiPlace } from "@/agents/candidates";
 import { discoverPois, osmByWikidata, tagRichness, wikiNearbyWide } from "@/agents/fetchers/osm-discovery";
-import { fetchKoreanExtracts, wikiDescriptions, type WikiDesc } from "@/agents/fetchers/wiki-desc";
+import { fetchKoreanExtracts, wikiDescriptions, type KoreanPage, type WikiDesc } from "@/agents/fetchers/wiki-desc";
 import { wikiPlacesByFame } from "@/agents/fetchers/wiki-fame";
 import { voyageListings } from "@/agents/fetchers/wikivoyage";
 import { buildPoiFacts } from "@/agents/poi-build";
@@ -55,7 +55,7 @@ export async function collectPois(
   const enTitles = picked.flatMap((s) => (!s.title_ko && (s.title_en ?? s.name_en) ? [s.title_en ?? s.name_en!] : []));
   const unmapped = picked.flatMap((s) => (s.wikidata && !s.tags ? [s.wikidata] : []));
   const [koText, enText, more] = await Promise.all([
-    orElse(fetchKoreanExtracts(koTitles), new Map<string, string>(), 5_500),
+    orElse(fetchKoreanExtracts(koTitles), new Map<string, KoreanPage>(), 5_500),
     orElse(wikiDescriptions(enTitles), new Map<string, WikiDesc>(), 5_500),
     orElse(osmByWikidata(unmapped, ctx.center), [], 5_500),
   ]);
@@ -66,7 +66,10 @@ export async function collectPois(
       const o = s.wikidata ? more.find((m) => m.wikidata === s.wikidata) : undefined;
       if (o) attachOsm(s, o);
       const d = enText.get(s.title_en ?? s.name_en ?? "");
-      const description = (s.title_ko && koText.get(s.title_ko)) || d?.extract;
+      const ko = s.title_ko ? koText.get(s.title_ko) : undefined;
+      const description = ko?.extract || d?.extract;
+      const image = ko?.image ?? d?.image;
+      if (image) s.image = image;
       if (description) s.description = description;
       if (d?.title_ko) Object.assign(s, { title_ko: d.title_ko, name_ko: s.name_ko ?? d.title_ko });
       return s;
