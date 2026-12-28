@@ -184,3 +184,9 @@ export function koreanHours(raw: string): string {
   // 영어 문장이면 반만 옮긴 글이 되므로 원문을 그대로 둔다
   return /[a-z]{2,}/i.test(ko) ? raw : ko;
 }
+
+/** 영어 문장에서 쉬는 요일만 확실히 읽는다: "closed Mon" → "월요일 휴무". */
+export function closedDaysKo(raw: string): string {
+  const m = /\bclosed (?:on )?(sun|mon|tue|wed|thu|fri|sat)[a-z]*\b(?!\s*(?:-|–|to|and|&|,\s*(?:sun|mon|tue|wed|thu|fri|sat)))/i.exec(raw);
+  return m ? `${KO[m[1]!.slice(0, 2).toLowerCase()]}요일 휴무.` : "";
+}

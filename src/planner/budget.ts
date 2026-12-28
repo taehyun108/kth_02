@@ -10,6 +10,7 @@ import type { TravelParty } from "@/agents/types";
 import { totalTravelers } from "@/agents/types";
 import { verified } from "@/core/factory/make-fact";
 import { isRenderable, hasSourcedValue } from "@/core/types/verified-fact";
+import { admissionGuess } from "@/lib/price";
 
 /**
  * 계획용 가정치(§0 정직성: '사실'이 아니라 '가정'임을 low + 추정 출처로 명시).
@@ -93,6 +94,8 @@ export interface BudgetInput {
   /** 1인 왕복 항공료(원) — 조회된 항공편 요금이 없을 때 사용. */
   airfare_krw?: number;
   checkedAt?: string;
+  /** 요금 자료가 없는 곳의 입장료를 나라 물가로 어림할 때 쓴다. */
+  country_code?: string;
 }
 
 /**
@@ -169,6 +172,17 @@ export function estimateBudget(input: BudgetInput): BudgetEstimate {
           : estimateMoney(admissionKrw, "입장료 합계(원화 기준)", checkedAt);
       push("admission", "입장료(조회된 요금 합계)", fact);
     }
+  }
+
+  // 금액 자료가 없는 유료 시설은 어림값을 따로 적는다
+  const guesses = input.pois.filter(hasSourcedValue).flatMap((p) => {
+    const known = typeof p.value.admission_fee_local === "number" || /^(무료|free)/i.test(p.value.details?.price ?? "");
+    const guess = known ? 0 : admissionGuess(p.value, input.country_code);
+    return guess ? [guess] : [];
+  });
+  if (guesses.length > 0) {
+    const sum = guesses.reduce((a, b) => a + b, 0) * heads;
+    push("admission", `입장료 예상(금액 자료 없는 ${guesses.length}곳)`, estimateMoney(sum, "시설 종류와 나라 물가로 어림", checkedAt));
   }
 
   // 6) 현지 교통

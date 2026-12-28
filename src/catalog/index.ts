@@ -45,6 +45,14 @@ export function findPlace(city: string): Place | undefined {
   return PLACE_BY_CITY.get(city);
 }
 
+/** 상세 안내가 있는 여행지는 나라 이름만 적혀 있다. */
+const CC_OF: Record<string, string> = { Japan: "JP", Taiwan: "TW", China: "CN", Vietnam: "VN", Thailand: "TH", France: "FR", Korea: "KR" };
+
+/** 목록에 있는 도시의 국가 코드. */
+export function countryOf(city: string): string | undefined {
+  return findPlace(city)?.cc ?? CC_OF[DESTINATIONS.find((d) => d.cities.includes(city))?.country ?? ""];
+}
+
 const plain = (s: string) => s.replace(/\s+/g, "").toLowerCase();
 
 /**

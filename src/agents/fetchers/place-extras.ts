@@ -2,7 +2,7 @@ import "server-only";
 import type { PlaceDetails, Poi, Restaurant } from "@/core/types/domains";
 import { fetchJson } from "@/lib/http";
 import { haversineMeters } from "@/lib/geo";
-import { entityFacts, imageOf, labelIds, photoOf, websiteOf, type ImageInfo, type WikidataEntity } from "../place-extras";
+import { entityFacts, imageOf, kindKo, labelIds, photoOf, websiteOf, type ImageInfo, type WikidataEntity } from "../place-extras";
 import { sentences } from "../place-details";
 import { tidyExtract } from "./wiki-desc";
 
@@ -46,6 +46,7 @@ export async function addExtras(places: Place[]): Promise<Place[]> {
     const entity = entities.get(idOf(p) ?? "");
     const photo = photos.get(fileKey(fileOf(p) ?? ""));
     const facts = entity ? entityFacts(entity, labels) : [];
+    const kind = entity && kindKo(entity, labels);
     // 한국어 문서가 없는 곳도 위키데이터에 한국어 이름이 있으면 쓴다
     const ko = p.name_ko ?? entity?.labels?.ko?.value;
     const guide = english.get(p);
@@ -56,6 +57,7 @@ export async function addExtras(places: Place[]): Promise<Place[]> {
       ...(longer[i] ? { description: longer[i] } : {}),
       ...(photo ? { photo } : {}),
       ...(facts.length > 0 ? { facts } : {}),
+      ...(kind ? { kind_ko: kind } : {}),
       details: { ...p.details, ...guide, ...(website ? { website } : {}) },
     };
   });
@@ -69,7 +71,7 @@ async function entitiesOf(ids: string[]): Promise<Map<string, WikidataEntity>> {
   const out = new Map<string, WikidataEntity>();
   await Promise.all(
     chunks(uniq(ids), 50).map(async (c) => {
-      const url = `${API.data}?action=wbgetentities&format=json&props=claims%7Clabels&languages=ko&ids=${c.join("%7C")}`;
+      const url = `${API.data}?action=wbgetentities&format=json&props=claims%7Clabels%7Cdescriptions&languages=ko&ids=${c.join("%7C")}`;
       const r = await fetchJson<{ entities?: Record<string, WikidataEntity> }>(url, { timeoutMs: STEP_MS }).catch(() => null);
       for (const [id, e] of Object.entries(r?.entities ?? {})) out.set(id, e);
     }),

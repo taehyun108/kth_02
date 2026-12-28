@@ -104,6 +104,8 @@ export interface Poi {
   photo?: PlacePhoto;
   /** 위키데이터에서 뽑은 짧은 사실들. */
   facts?: string[];
+  /** 한국어로 적힌 장소 종류(위키데이터): "대성당", "공원". */
+  kind_ko?: string;
   details?: PlaceDetails;
 }
 

@@ -5,6 +5,7 @@ import type { TripQuery } from "@/agents/types";
 import type { Itinerary } from "@/core/types/itinerary";
 import { CATALOG_CHECKED_AT, cityKo, DEFAULT_NIGHTS, DESTINATIONS, findDestination, findPlace, PLACES_CHECKED_AT, type Destination, type Place } from "@/catalog";
 import { krw } from "@/lib/format";
+import { loadTrip, saveTrip, type SavedTrip } from "@/lib/saved-trip";
 import { addDays, manwon, previewBudget } from "@/lib/trip";
 import { CustomCities } from "./CustomCities";
 import { DestinationDetail } from "./DestinationDetail";
@@ -46,6 +47,16 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
   const detailRef = useRef<HTMLDivElement>(null);
   const resultRef = useRef<HTMLElement>(null);
 
+  // 화면에 있는 일정. 고칠 때마다 이전 상태를 쌓아 되돌릴 수 있게 한다.
+  const [trip, setTrip] = useState<(SavedTrip & { undo: Itinerary[] }) | null>(null);
+  const [saved, setSaved] = useState<SavedTrip | null>(null);
+  useEffect(() => setSaved(loadTrip()), []);
+  const show = (t: SavedTrip, undo: Itinerary[]) => {
+    setTrip({ ...t, undo });
+    setSaved(null);
+    saveTrip({ itinerary: t.itinerary, original: t.original, ...(t.destId ? { destId: t.destId } : {}) });
+  };
+
   const dest = findDestination(destId);
   const place = dest ? undefined : findPlace(destId);
   const domestic = dest?.region === "korea" || place?.cc === "KR";
@@ -65,11 +76,15 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
         timeout?: boolean;
         issues?: { message: string }[];
       };
-      if (res.ok) return { itinerary: body as Itinerary, dest: v.dest, place: v.place };
+      if (res.ok) return body as Itinerary;
       if (res.status === 429) throw new Error("요청이 많습니다. 1분 뒤에 다시 시도해 주세요.");
       if (res.status === 422) throw new Error(`여행 조건을 확인해 주세요. ${body.issues?.[0]?.message ?? ""}`);
       if (body.timeout && body.error) throw new Error(body.error);
       throw new Error("일정을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.");
+    },
+    onSuccess: (itinerary, v) => {
+      const id = v.dest?.id ?? v.place?.city;
+      show({ itinerary, original: itinerary, ...(id ? { destId: id } : {}) }, []);
     },
   });
 
@@ -150,6 +165,26 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
   return (
     <>
       <div className="mx-auto max-w-6xl space-y-12 px-4 pt-8 pb-32 lg:pb-16">
+        {saved && !trip && (
+          <div className="panel flex flex-wrap items-center gap-3 p-4">
+            <p className="min-w-0 flex-1">
+              지난번에 보던 {saved.itinerary.query.destinations.map(cityKo).join(" · ")} 일정이 있어요.
+              <span className="block text-sm text-muted">
+                {saved.itinerary.query.start_date} ~ {saved.itinerary.query.end_date}
+              </span>
+            </p>
+            <button
+              type="button"
+              className="min-h-11 rounded-md border border-brand px-4 font-bold text-brand"
+              onClick={() => {
+                show(saved, []);
+                requestAnimationFrame(() => resultRef.current?.scrollIntoView({ block: "start" }));
+              }}
+            >
+              이어서 보기
+            </button>
+          </div>
+        )}
         <DestinationPicker
           selected={destId}
           onSelect={choose}
@@ -246,7 +281,21 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
               {plan.error.message}
             </p>
           )}
-          {plan.data && <TripResult itinerary={plan.data.itinerary} dest={plan.data.dest} place={plan.data.place} />}
+          {trip && !plan.isPending && (
+            <TripResult
+              itinerary={trip.itinerary}
+              dest={trip.destId ? findDestination(trip.destId) : undefined}
+              place={trip.destId && !findDestination(trip.destId) ? findPlace(trip.destId) : undefined}
+              edited={trip.itinerary !== trip.original && JSON.stringify(trip.itinerary.days) !== JSON.stringify(trip.original.days)}
+              onEdit={(itinerary) => show({ ...trip, itinerary }, [...trip.undo.slice(-19), trip.itinerary])}
+              onUndo={
+                trip.undo.length > 0
+                  ? () => show({ ...trip, itinerary: trip.undo[trip.undo.length - 1]! }, trip.undo.slice(0, -1))
+                  : undefined
+              }
+              onReset={() => show({ ...trip, itinerary: trip.original }, [...trip.undo.slice(-19), trip.itinerary])}
+            />
+          )}
         </section>
       </div>
     </>

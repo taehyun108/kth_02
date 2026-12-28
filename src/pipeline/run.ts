@@ -147,6 +147,7 @@ export async function runPipeline(query: TripQuery, deps: PipelineDeps): Promise
     nights: Math.max(nDays - 1, 0),
     party: query.party,
     domestic,
+    country_code: firstCtx.country_code,
     ...(query.budget_krw !== undefined ? { budget_krw: query.budget_krw } : {}),
     ...(query.airfare_krw !== undefined ? { airfare_krw: query.airfare_krw } : {}),
   };
@@ -166,8 +167,16 @@ export async function runPipeline(query: TripQuery, deps: PipelineDeps): Promise
     ...(logistics ? [logistics] : []),
   ];
 
+  // 일정에 넣지 않은 곳은 추천 순서대로 남겨 화면에서 더할 수 있게 한다
+  const used = new Set(placedPlaces.flatMap((i) => i.place.value?.name ?? []));
+  const left = <T extends { name: string }>(facts: VerifiedFact<T>[], n: number) =>
+    facts.filter(hasSourcedValue).filter((f) => !used.has(f.value.name)).slice(0, n);
+  const alternatives = resolved.map((b) => ({ city: b.city, pois: left(b.pois, 20), foods: left(b.food, 15) }));
+
   return {
     query,
+    country_code: firstCtx.country_code,
+    alternatives,
     destination_center: firstCtx.center,
     cities: resolved.map((b) => ({ name: b.city, center: b.ctx!.center })),
     days,

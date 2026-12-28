@@ -14,10 +14,12 @@ import {
   searchName,
   bookingSearch,
 } from "@/lib/format";
+import { hasKorean, kindFromName, translateLink } from "@/lib/korean";
+import { dishPrice, rangeLabel } from "@/lib/price";
 import { categoryLabels, foodReason, slotHint } from "@/lib/recommend";
 import { signatureDishes, type Signature } from "@/lib/dishes";
-import type { Poi, Restaurant } from "@/core/types/domains";
-import { cityKo } from "@/catalog";
+import type { CurrencyInfo, Poi, Restaurant } from "@/core/types/domains";
+import { cityKo, countryOf } from "@/catalog";
 
 const MODE_KO: Record<string, string> = { walk: "도보", transit: "대중교통", car: "차량" };
 const DAY_COLORS = ["#2563eb", "#db2777", "#059669", "#d97706", "#7c3aed", "#0891b2", "#dc2626"];
@@ -32,6 +34,7 @@ export function Timeline({
 }) {
   const days = itinerary.days;
   const adults = itinerary.query.party.adults;
+  const fx = itinerary.currency?.value ?? null;
   const cityCenter = new Map(itinerary.cities.map((c) => [c.name, c.center] as const));
   const lodgingByCity = new Map(itinerary.lodging.map((l) => [l.city, l.options] as const));
   return (
@@ -63,6 +66,8 @@ export function Timeline({
                 item={item}
                 prev={day.items[ii - 1]}
                 day={day}
+                fx={fx}
+                countryCode={countryOf(day.city) ?? itinerary.country_code}
                 onSelect={onSelect}
               />
             ))}
@@ -174,11 +179,15 @@ function Stop({
   item,
   prev,
   day,
+  fx,
+  countryCode,
   onSelect,
 }: {
   item: ItineraryItem;
   prev: ItineraryItem | undefined;
   day: ItineraryDay;
+  fx: CurrencyInfo | null;
+  countryCode: string | undefined;
   onSelect: (f: VerifiedFact<unknown>, title: string) => void;
 }) {
   const v = item.place.value;
@@ -192,10 +201,13 @@ function Stop({
   const subtitle = [v.name_en, v.name].filter((n, i, all) => n && n !== title && all.indexOf(n) === i).join(" · ");
   const sname = searchName(v) || item.name;
   const hint = poi && slotHint(poi, item.start);
-  const intro = poi?.description;
+  // 한국어로 된 소개만 본문에 쓰고, 영어뿐이면 종류를 한국어로 적고 번역 링크를 단다
+  const intro = hasKorean(poi?.description) ? poi.description : undefined;
+  const kind = poi ? (poi.kind_ko ?? kindFromName(poi.name_en, poi.name)) : undefined;
   const menu = food && signatureDishes(food, day.city);
   const seen = [...new Set(item.place.sources.map((s) => s.name))].join(", ");
   const d = v.details ?? {};
+  const english = [d.guide ?? (intro ? undefined : poi?.description), d.directions && `Getting there: ${d.directions}`].filter(Boolean).join("\n\n");
   return (
     <li className="px-4 py-4">
       {free >= 45 && (
@@ -244,6 +256,7 @@ function Stop({
       >
         {food ? "🍽 " : "📍 "}
         {title}
+        {!hasKorean(title) && kind && <span className="ml-1.5 text-sm font-normal text-muted">{kind}</span>}
       </a>
       {subtitle && <p className="text-xs text-muted">{subtitle}</p>}
 
@@ -269,7 +282,11 @@ function Stop({
       {intro ? (
         <p className="mt-2 text-sm leading-relaxed">{intro}</p>
       ) : (
-        poi && categoryLabels(poi).length > 0 && <p className="mt-2 text-sm">{categoryLabels(poi).join("·")} 명소</p>
+        poi && (kind || categoryLabels(poi).length > 0) && (
+          <p className="mt-2 text-sm">
+            {cityKo(day.city)}의 {kind ?? `${categoryLabels(poi).join("·")} 명소`}
+          </p>
+        )
       )}
       {v.facts && v.facts.length > 0 && (
         <p className="mt-1 text-sm">
@@ -278,23 +295,29 @@ function Stop({
       )}
       {poi?.tip && <p className="mt-1 text-sm">💡 {poi.tip}</p>}
       {food && foodReason(food) && <p className="mt-2 text-sm">{foodReason(food)}</p>}
-      {menu && <DishPhotos menu={menu} city={cityKo(day.city)} />}
+      {menu && <DishPhotos menu={menu} city={cityKo(day.city)} countryCode={countryCode} />}
 
-      <PlaceInfo place={v} weekday={day.weekday} kind={item.kind} mapUrl={googleMapsPlaceAt(sname, v.location)} />
+      <PlaceInfo
+        place={v}
+        weekday={day.weekday}
+        kind={item.kind}
+        mapUrl={googleMapsPlaceAt(sname, v.location)}
+        fx={fx}
+        countryCode={countryCode}
+        mealPrice={food && dishPrice(menu?.dishes[0]?.name, countryCode)}
+      />
 
-      {(d.guide || d.directions) && (
-        <details className="mt-2 text-sm" open={!!poi && (intro?.length ?? 0) < 60}>
-          <summary className="cursor-pointer text-muted">여행 안내 더 보기 (영문)</summary>
-          <div className="mt-1 space-y-1 leading-relaxed" lang="en">
-            {d.guide && <p>{d.guide}</p>}
-            {d.directions && <p>Getting there: {d.directions}</p>}
-            {d.guide_url && (
-              <a href={d.guide_url} target="_blank" rel="noreferrer" className="text-brand underline">
-                {d.guide_source ?? "Wikivoyage"}
-              </a>
-            )}
-          </div>
-        </details>
+      {english && (
+        <p className="mt-2 flex flex-wrap gap-x-3 text-sm">
+          <a href={translateLink(english)} target="_blank" rel="noreferrer" className="text-brand underline">
+            {d.directions ? "여행 안내와 가는 길" : "여행 안내"} 번역해서 보기
+          </a>
+          {d.guide_url && (
+            <a href={d.guide_url} target="_blank" rel="noreferrer" className="text-muted underline">
+              {d.guide_source ?? "Wikivoyage"} 원문
+            </a>
+          )}
+        </p>
       )}
 
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
@@ -325,7 +348,7 @@ const MENU_TITLE: Record<Signature["basis"], (city: string) => string> = {
 };
 
 /** 대표 메뉴 사진. 식당 사진이 아니라 음식 예시임을 밝힌다. */
-function DishPhotos({ menu, city }: { menu: Signature; city: string }) {
+function DishPhotos({ menu, city, countryCode }: { menu: Signature; city: string; countryCode: string | undefined }) {
   return (
     <div className="mt-3">
       <p className="text-sm font-medium">{MENU_TITLE[menu.basis](city)}</p>
@@ -344,11 +367,14 @@ function DishPhotos({ menu, city }: { menu: Signature; city: string }) {
               />
             )}
             {d.name}
+            {dishPrice(d.name, countryCode) && (
+              <span className="block text-xs text-muted tabular-nums">{rangeLabel(dishPrice(d.name, countryCode)!).slice(2)}</span>
+            )}
           </li>
         ))}
       </ul>
       <details className="mt-1 text-xs text-muted">
-        <summary className="cursor-pointer">음식 예시 사진이며 이 식당의 사진이 아니에요 (사진 출처)</summary>
+        <summary className="cursor-pointer">음식 예시 사진과 어림한 값이며 이 식당의 메뉴판이 아니에요 (사진 출처)</summary>
         <ul className="mt-1 space-y-0.5">
           {menu.dishes.map(
             (d) =>
