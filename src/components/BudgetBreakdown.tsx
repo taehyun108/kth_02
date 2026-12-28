@@ -68,7 +68,7 @@ export function BudgetBreakdown({
             <tbody>
               {budget.lines.map((line, i) => (
                 <tr key={i} className="border-b border-black/5 last:border-0 dark:border-white/5">
-                  <td className="py-2">{line.category === "flight" ? line.label : (CATEGORY_LABEL[line.category] ?? line.category)}</td>
+                  <td className="py-2">{line.category === "flight" || line.label.startsWith("입장료 예상") ? line.label : (CATEGORY_LABEL[line.category] ?? line.category)}</td>
                   <td className="py-2 text-right tabular-nums">
                     {krw(line.amount_krw.value ?? 0)}
                     {c && line.amount_krw.value ? (

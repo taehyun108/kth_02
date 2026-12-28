@@ -1,17 +1,21 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import dynamic from "next/dynamic";
 import type { TripQuery } from "@/agents/types";
 import type { Itinerary } from "@/core/types/itinerary";
 import { CATALOG_CHECKED_AT, cityKo, DEFAULT_NIGHTS, DESTINATIONS, findDestination, findPlace, PLACES_CHECKED_AT, type Destination, type Place } from "@/catalog";
 import { krw } from "@/lib/format";
+import { loadTrip, saveTrip, type SavedTrip } from "@/lib/saved-trip";
 import { addDays, manwon, previewBudget } from "@/lib/trip";
 import { CustomCities } from "./CustomCities";
 import { DestinationDetail } from "./DestinationDetail";
 import { DestinationPicker } from "./DestinationPicker";
 import { PlaceDetail } from "./PlaceDetail";
 import { TripForm, type TripFormState } from "./TripForm";
-import { TripResult } from "./TripResult";
+
+/** 완성된 일정 화면은 일정을 만들 때 받는다. 첫 화면에는 필요 없다. */
+const loadResult = () => import("./TripResult").then((m) => m.TripResult);
+const TripResult = dynamic(loadResult, { loading: () => <div className="h-96 animate-pulse rounded-lg bg-line" /> });
 
 /** 카탈로그 항공료를 조회한 출발지. 다른 공항이면 참고가를 쓰지 않는다. */
 const SEOUL_AIRPORTS = ["ICN", "GMP", "SEL"];
@@ -22,6 +26,27 @@ const LINE_LABEL: Record<string, string> = {
   food: "식사",
   local_transport: "현지 교통",
 };
+
+/** 화면에 그대로 보여 줄 수 있는 실패 사유. */
+class PlanError extends Error {}
+
+async function requestPlan(query: TripQuery): Promise<Itinerary> {
+  const res = await fetch("/api/plan", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(query),
+  });
+  const body = (await res.json().catch(() => ({}))) as Itinerary & {
+    error?: string;
+    timeout?: boolean;
+    issues?: { message: string }[];
+  };
+  if (res.ok && body.days) return body;
+  if (res.status === 429) throw new PlanError("요청이 많습니다. 1분 뒤에 다시 시도해 주세요.");
+  if (res.status === 422) throw new PlanError(`여행 조건을 확인해 주세요. ${body.issues?.[0]?.message ?? ""}`);
+  if (body.timeout && body.error) throw new PlanError(body.error);
+  throw new PlanError("일정을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.");
+}
 
 /** 여행사 화면: 여행지 고르기 → 상품 상세·조건 → 완성된 일정. */
 export function Agency({ defaultStart }: { defaultStart: string }) {
@@ -46,6 +71,16 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
   const detailRef = useRef<HTMLDivElement>(null);
   const resultRef = useRef<HTMLElement>(null);
 
+  // 화면에 있는 일정. 고칠 때마다 이전 상태를 쌓아 되돌릴 수 있게 한다.
+  const [trip, setTrip] = useState<(SavedTrip & { undo: Itinerary[] }) | null>(null);
+  const [saved, setSaved] = useState<SavedTrip | null>(null);
+  useEffect(() => setSaved(loadTrip()), []);
+  const show = (t: SavedTrip, undo: Itinerary[]) => {
+    setTrip({ ...t, undo });
+    setSaved(null);
+    saveTrip({ itinerary: t.itinerary, original: t.original, ...(t.destId ? { destId: t.destId } : {}) });
+  };
+
   const dest = findDestination(destId);
   const place = dest ? undefined : findPlace(destId);
   const domestic = dest?.region === "korea" || place?.cc === "KR";
@@ -53,25 +88,19 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
   const cities = dest ? dest.cities : place ? [place.city] : custom.cities.map((c) => c.trim()).filter(Boolean);
   const minNights = Math.max(0, cities.length - 1);
 
-  const plan = useMutation({
-    mutationFn: async (v: { query: TripQuery; dest: Destination | undefined; place: Place | undefined }) => {
-      const res = await fetch("/api/plan", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(v.query),
-      });
-      const body = (await res.json().catch(() => ({}))) as Itinerary & {
-        error?: string;
-        timeout?: boolean;
-        issues?: { message: string }[];
-      };
-      if (res.ok) return { itinerary: body as Itinerary, dest: v.dest, place: v.place };
-      if (res.status === 429) throw new Error("요청이 많습니다. 1분 뒤에 다시 시도해 주세요.");
-      if (res.status === 422) throw new Error(`여행 조건을 확인해 주세요. ${body.issues?.[0]?.message ?? ""}`);
-      if (body.timeout && body.error) throw new Error(body.error);
-      throw new Error("일정을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.");
-    },
-  });
+  const [plan, setPlan] = useState<{ status: "idle" | "pending" | "done" } | { status: "error"; message: string }>({ status: "idle" });
+  const pending = plan.status === "pending";
+  const make = async (v: { query: TripQuery; destId: string | undefined }) => {
+    setPlan({ status: "pending" });
+    void loadResult().catch(() => {}); // 일정을 기다리는 동안 결과 화면을 받아 둔다
+    try {
+      const itinerary = await requestPlan(v.query);
+      show({ itinerary, original: itinerary, ...(v.destId ? { destId: v.destId } : {}) }, []);
+      setPlan({ status: "done" });
+    } catch (e) {
+      setPlan({ status: "error", message: e instanceof PlanError ? e.message : "인터넷 연결을 확인하고 다시 시도해 주세요." });
+    }
+  };
 
   useEffect(() => {
     if (plan.status !== "idle") resultRef.current?.scrollIntoView({ block: "start" });
@@ -110,7 +139,6 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
     nights,
     party: { adults: form.adults, children: form.children },
     airfare_krw: form.airfare,
-    domestic,
   });
   const usesReference = refFare > 0 && form.airfare === refFare;
   const airfareHint = usesReference
@@ -120,11 +148,10 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
       : "비워 두면 합계에 항공료나 교통비가 빠집니다.";
 
   const submit = () => {
-    if (plan.isPending || cities.length === 0) return;
+    if (pending || cities.length === 0) return;
     const country = dest?.country ?? place?.country ?? custom.country.trim();
-    plan.mutate({
-      dest,
-      place,
+    void make({
+      destId: dest?.id ?? place?.city,
       query: {
         origin: form.origin.trim() || "ICN",
         ...(country ? { country } : {}),
@@ -145,11 +172,31 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
   };
 
   const title = dest ? dest.title : place ? place.ko : cities.map(cityKo).join(" · ") || "다른 도시";
-  const cta = plan.isPending ? "일정 만드는 중" : "일정 만들기";
+  const cta = pending ? "일정 만드는 중" : "일정 만들기";
 
   return (
     <>
       <div className="mx-auto max-w-6xl space-y-12 px-4 pt-8 pb-32 lg:pb-16">
+        {saved && !trip && (
+          <div className="panel flex flex-wrap items-center gap-3 p-4">
+            <p className="min-w-0 flex-1">
+              지난번에 보던 {saved.itinerary.query.destinations.map(cityKo).join(" · ")} 일정이 있어요.
+              <span className="block text-sm text-muted">
+                {saved.itinerary.query.start_date} ~ {saved.itinerary.query.end_date}
+              </span>
+            </p>
+            <button
+              type="button"
+              className="min-h-11 rounded-md border border-brand px-4 font-bold text-brand"
+              onClick={() => {
+                show(saved, []);
+                requestAnimationFrame(() => resultRef.current?.scrollIntoView({ block: "start" }));
+              }}
+            >
+              이어서 보기
+            </button>
+          </div>
+        )}
         <DestinationPicker
           selected={destId}
           onSelect={choose}
@@ -192,8 +239,8 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
             <dl className="mt-4 space-y-1.5 border-t border-line pt-4 text-sm">
               {preview.lines.map((l) => (
                 <div key={l.category} className="flex justify-between">
-                  <dt className="text-muted">{LINE_LABEL[l.category] ?? l.label}</dt>
-                  <dd className="tabular-nums">{krw(l.amount_krw.value ?? 0)}</dd>
+                  <dt className="text-muted">{LINE_LABEL[l.category]}</dt>
+                  <dd className="tabular-nums">{krw(l.krw)}</dd>
                 </div>
               ))}
               <div className="flex items-baseline justify-between border-t border-line pt-2 font-bold">
@@ -207,7 +254,7 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
             </p>
             <button
               type="submit"
-              disabled={plan.isPending || cities.length === 0}
+              disabled={pending || cities.length === 0}
               className="mt-4 hidden h-12 w-full rounded-md bg-cta font-bold text-white disabled:opacity-60 lg:block"
             >
               {cta}
@@ -225,7 +272,7 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
             </a>
             <button
               type="submit"
-              disabled={plan.isPending || cities.length === 0}
+              disabled={pending || cities.length === 0}
               className="h-12 shrink-0 rounded-md bg-cta px-5 font-bold text-white disabled:opacity-60"
             >
               {cta}
@@ -234,19 +281,33 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
         </form>
 
         <section ref={resultRef} aria-live="polite" className="scroll-mt-4">
-          {plan.isPending && (
+          {pending && (
             <div className="panel p-6">
               <p className="text-lg font-bold">{title} 일정을 만들고 있습니다</p>
               <p className="mt-1 text-sm text-muted">장소와 식당, 날씨를 조회하고 동선을 짭니다. 길면 1분 가까이 걸립니다.</p>
               <div className="mt-4 h-24 animate-pulse rounded-md bg-line" />
             </div>
           )}
-          {plan.isError && (
+          {plan.status === "error" && (
             <p role="alert" className="rounded-lg bg-hot-soft p-4 text-hot">
-              {plan.error.message}
+              {plan.message}
             </p>
           )}
-          {plan.data && <TripResult itinerary={plan.data.itinerary} dest={plan.data.dest} place={plan.data.place} />}
+          {trip && !pending && (
+            <TripResult
+              itinerary={trip.itinerary}
+              dest={trip.destId ? findDestination(trip.destId) : undefined}
+              place={trip.destId && !findDestination(trip.destId) ? findPlace(trip.destId) : undefined}
+              edited={trip.itinerary !== trip.original && JSON.stringify(trip.itinerary.days) !== JSON.stringify(trip.original.days)}
+              onEdit={(itinerary) => show({ ...trip, itinerary }, [...trip.undo.slice(-19), trip.itinerary])}
+              onUndo={
+                trip.undo.length > 0
+                  ? () => show({ ...trip, itinerary: trip.undo[trip.undo.length - 1]! }, trip.undo.slice(0, -1))
+                  : undefined
+              }
+              onReset={() => show({ ...trip, itinerary: trip.original }, [...trip.undo.slice(-19), trip.itinerary])}
+            />
+          )}
         </section>
       </div>
     </>

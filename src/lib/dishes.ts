@@ -1,5 +1,5 @@
 import type { PlacePhoto, Restaurant } from "@/core/types/domains";
-import { cityKo, DESTINATIONS, findPlace } from "@/catalog";
+import { cityKo, countryOf } from "@/catalog";
 import photos from "@/catalog/dish-photos.json";
 
 /**
@@ -213,9 +213,6 @@ const BY_COUNTRY: Record<string, string[]> = {
 const NATIONAL: Record<string, string> = { korean: "KR", japanese: "JP", chinese: "CN", vietnamese: "VN", thai: "TH", spanish: "ES", italian: "IT" };
 const LOCAL = /^(regional|local|traditional)$/;
 
-/** 상세 안내가 있는 여행지는 나라 이름만 적혀 있다. */
-const CC_OF: Record<string, string> = { Japan: "JP", Taiwan: "TW", China: "CN", Vietnam: "VN", Thailand: "TH", "South Korea": "KR", Korea: "KR" };
-
 const toDishes = (names: string[]): Dish[] => names.map((name) => ({ name, ...(PHOTOS[name] ? { photo: PHOTOS[name] } : {}) }));
 
 export function signatureDishes(r: Restaurant, city: string): Signature | null {
@@ -225,7 +222,7 @@ export function signatureDishes(r: Restaurant, city: string): Signature | null {
   const named = BY_NAME.find(([re]) => re.test(names));
   if (named) return { basis: "cuisine", dishes: toDishes(BY_CUISINE[named[1]]!) };
 
-  const cc = findPlace(city)?.cc ?? CC_OF[DESTINATIONS.find((d) => d.cities.includes(city))?.country ?? ""];
+  const cc = countryOf(city);
   const local = BY_CITY.find(([re]) => re.test(`${city} ${cityKo(city)}`))?.[1];
   const kinds = (r.cuisine ?? "").toLowerCase().split(/[;,]/).map((c) => c.trim()).filter(Boolean);
   // "japanese;ramen" 처럼 섞여 있으면 구체적인 종류를 먼저 쓴다

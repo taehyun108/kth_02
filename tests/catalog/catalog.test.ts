@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { DESTINATIONS, mergePicks, pickedSpots, spotFact } from "@/catalog";
+import { DESTINATIONS } from "@/catalog";
+import { mergePicks, pickedSpots, spotFact } from "@/catalog/picks";
 import { resolveContextOffline } from "@/agents/offline/geocode";
 import type { TripQuery } from "@/agents/types";
 import { hasSourcedValue } from "@/core/types/verified-fact";

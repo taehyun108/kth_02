@@ -22,6 +22,10 @@ function ensureDispatcher(): void {
 export interface FetchJsonOptions {
   timeoutMs?: number;
   headers?: Record<string, string>;
+  /** 이 시간(초) 동안 같은 주소를 다시 묻지 않는다. 성공한 응답만 보관된다. */
+  cacheSec?: number;
+  /** 답이 더 필요 없을 때 요청을 끊는다. */
+  signal?: AbortSignal;
 }
 
 /** 위키미디어는 한 번에 3건 이하로 요청해 달라고 한다. 넘치는 요청은 차례를 기다린다. */
@@ -55,16 +59,17 @@ async function getJson<T>(url: string, opts: FetchJsonOptions, wikimedia: boolea
   const until = Date.now() + limit;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), limit);
+  // 백과사전 자료는 따로 정하지 않아도 하루 동안 다시 묻지 않는다(요청 제한을 아끼고 빨라진다)
+  const cacheSec = opts.cacheSec ?? (wikimedia ? 86_400 : 0);
   const get = () =>
     fetch(url, {
-      signal: ctrl.signal,
+      signal: opts.signal ? AbortSignal.any([ctrl.signal, opts.signal]) : ctrl.signal,
       headers: {
         accept: "application/json",
         "user-agent": "TripVerify/1.0 (https://github.com/taehyun108/kth_02)",
         ...opts.headers,
       },
-      // 백과사전 자료는 하루 동안 다시 묻지 않는다(요청 제한을 아끼고 빨라진다)
-      ...(wikimedia ? { next: { revalidate: 86_400 } } : {}),
+      ...(cacheSec ? { next: { revalidate: cacheSec } } : {}),
     });
   try {
     let res = await get();

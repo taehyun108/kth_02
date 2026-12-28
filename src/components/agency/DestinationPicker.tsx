@@ -22,8 +22,7 @@ function perPerson(d: Destination): number {
     nights: d.recommended_nights,
     party: { adults: 1, children: 0 },
     airfare_krw: d.flight.fare_mid_krw,
-    domestic: d.region === "korea",
-  }).per_person_krw;
+  }).total_krw;
 }
 
 /** 여행지 고르기: 추천 카드, 지역별 목록, 검색. 목록에 없는 도시는 직접 입력으로 넘긴다. */

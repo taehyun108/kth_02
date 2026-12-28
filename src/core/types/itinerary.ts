@@ -18,6 +18,8 @@ export interface ItineraryItem {
   place: VerifiedFact<Poi> | VerifiedFact<Restaurant>;
   start: string; // HH:MM (현지)
   end: string; // HH:MM
+  /** 사용자가 시작 시각을 직접 정한 항목. */
+  pinned?: boolean;
   /** 직전 항목에서 이동 정보(첫 항목은 없음). */
   travel_from_prev?: {
     minutes: number;
@@ -97,6 +99,12 @@ export interface CityLodging {
   options: VerifiedFact<Hotel>[];
 }
 
+export interface CityAlternatives {
+  city: string;
+  pois: VerifiedFact<Poi>[];
+  foods: VerifiedFact<Restaurant>[];
+}
+
 export interface Itinerary {
   query: TripQuery;
   destination_center: { lat: number; lng: number };
@@ -111,6 +119,10 @@ export interface Itinerary {
   logistics: VerifiedFact<LogisticsInfo> | null;
   flights: VerifiedFact<FlightOption>[];
   verification_summary: VerificationSummary;
+  /** ISO 3166 국가 코드(첫 도시 기준). */
+  country_code?: string;
+  /** 일정에 넣지 않은 후보. 화면에서 일정을 고칠 때 더할 수 있다. */
+  alternatives?: CityAlternatives[];
   /** 생성 시 전반 경고(데이터 부족 등). */
   notes: string[];
 }

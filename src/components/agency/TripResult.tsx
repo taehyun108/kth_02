@@ -12,6 +12,7 @@ import { LodgingLinks } from "@/components/LodgingLinks";
 import { SourcePanel, type SourcePanelData } from "@/components/SourcePanel";
 import { Timeline } from "@/components/Timeline";
 import { Transfers } from "@/components/Transfers";
+import { TripEditor } from "@/components/TripEditor";
 import { VerificationReport } from "@/components/VerificationReport";
 import { WeatherStrip } from "@/components/WeatherStrip";
 import { krw } from "@/lib/format";
@@ -37,11 +38,21 @@ export function TripResult({
   itinerary: it,
   dest,
   place,
+  edited,
+  onEdit,
+  onUndo,
+  onReset,
 }: {
   itinerary: Itinerary;
   dest: Destination | undefined;
   place: Place | undefined;
+  /** 처음 일정에서 달라졌는지. */
+  edited: boolean;
+  onEdit: (next: Itinerary) => void;
+  onUndo: (() => void) | undefined;
+  onReset: () => void;
 }) {
+  const [editing, setEditing] = useState(false);
   const [tab, setTab] = useState<Tab>("timeline");
   const [panel, setPanel] = useState<SourcePanelData | null>(null);
   const select = (fact: VerifiedFact<unknown>, title: string) => setPanel({ title, fact });
@@ -90,7 +101,27 @@ export function TripResult({
       {tab === "timeline" && (
         <>
           <WeatherStrip weather={it.weather} onSelect={select} />
-          <Timeline itinerary={it} onSelect={select} />
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              aria-pressed={editing}
+              onClick={() => setEditing((e) => !e)}
+              className={`min-h-11 rounded-md px-4 font-bold ${editing ? "bg-brand text-on-brand" : "border border-brand text-brand"}`}
+            >
+              {editing ? "편집 마치기" : "일정 바꾸기"}
+            </button>
+            {onUndo && (
+              <button type="button" onClick={onUndo} className="min-h-11 rounded-md border border-line px-3 text-sm">
+                한 번 되돌리기
+              </button>
+            )}
+            {edited && (
+              <button type="button" onClick={onReset} className="min-h-11 rounded-md border border-line px-3 text-sm">
+                처음 일정으로
+              </button>
+            )}
+          </div>
+          {editing ? <TripEditor itinerary={it} onChange={onEdit} /> : <Timeline itinerary={it} onSelect={select} />}
           <HotspotLinks itinerary={it} />
           <ConceptSummary itinerary={it} />
         </>

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { estimateBudget } from "@/planner/budget";
+import { previewBudget } from "@/lib/trip";
 import { planTransfers } from "@/agents/transfer-agent";
 import { verified } from "@/core/factory/make-fact";
 import type { CurrencyInfo, Poi, Restaurant } from "@/core/types/domains";
@@ -122,4 +123,12 @@ describe("항공료", () => {
     expect(b.lines.some((l) => l.category === "flight")).toBe(false);
     expect(b.note).toContain("항공료는 포함되지 않았습니다");
   });
+});
+
+it("첫 화면의 예상 경비는 일정의 계산과 같다", () => {
+  const party = { adults: 2, children: 1 };
+  const full = estimateBudget({ currency: null, pois: [], food: [], transfers: [], flights: [], days: 5, nights: 4, party, airfare_krw: 300_000 });
+  const preview = previewBudget({ nights: 4, party, airfare_krw: 300_000 });
+  expect(preview.total_krw).toBe(full.total_krw);
+  expect(preview.lines.map((l) => [l.category, l.krw])).toEqual(full.lines.map((l) => [l.category, l.amount_krw.value]));
 });

@@ -10,6 +10,7 @@ interface Snak {
 export interface WikidataEntity {
   claims?: Record<string, Snak[]>;
   labels?: { ko?: { value: string } };
+  descriptions?: { ko?: { value: string } };
 }
 export interface ImageInfo {
   thumburl?: string;
@@ -19,6 +20,7 @@ export interface ImageInfo {
   extmetadata?: { Artist?: { value: string }; LicenseShortName?: { value: string } };
 }
 
+const KIND = "P31";
 const BUILT = "P571";
 const OPENED = "P1619";
 const ARCHITECT = "P84";
@@ -45,8 +47,17 @@ export function websiteOf(e: WikidataEntity | undefined): string | undefined {
   const url = val<string>(best(e, WEBSITE)[0]);
   return url && /^https?:\/\//.test(url) ? url : undefined;
 }
+const architectIds = (e: WikidataEntity) => ids(e, ARCHITECT).slice(0, 2);
+const kindIds = (e: WikidataEntity) => ids(e, KIND).slice(0, 3);
 /** 한국어 이름을 더 찾아야 하는 항목. */
-export const labelIds = (e: WikidataEntity) => ids(e, ARCHITECT).slice(0, 2);
+export const labelIds = (e: WikidataEntity) => [...architectIds(e), ...kindIds(e)];
+
+/** 한국어로 적힌 한 줄 설명이나 장소 종류. 둘 다 없으면 undefined. */
+export function kindKo(e: WikidataEntity, labels: Map<string, string>): string | undefined {
+  const d = e.descriptions?.ko?.value;
+  if (d && /[가-힣]/.test(d)) return d;
+  return kindIds(e).flatMap((id) => labels.get(id) ?? [])[0];
+}
 
 /** "1929년", "13세기" 처럼 자료가 아는 만큼만 적는다. */
 function yearOf(e: WikidataEntity, prop: string): string | undefined {
@@ -69,7 +80,7 @@ export function entityFacts(e: WikidataEntity, labels: Map<string, string>): str
   const built = yearOf(e, BUILT);
   if (opened) out.push(`${opened} 개장`);
   else if (built) out.push(`${built}에 만들어짐`);
-  const architects = labelIds(e).flatMap((id) => labels.get(id) ?? []);
+  const architects = architectIds(e).flatMap((id) => labels.get(id) ?? []);
   if (architects.length > 0) out.push(`건축가 ${architects.join(", ")}`);
   const h = val<{ amount: string; unit: string }>(best(e, HEIGHT)[0]);
   if (h && METRE.test(h.unit) && Number(h.amount) >= 30) out.push(`높이 ${Math.round(Number(h.amount))}m`);

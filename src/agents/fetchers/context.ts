@@ -16,7 +16,7 @@ export async function resolveContextLive(city: string, query: TripQuery): Promis
   >(
     `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}` +
       `&format=json&limit=1&addressdetails=1`,
-    { timeoutMs: 4_000 },
+    { timeoutMs: 4_000, cacheSec: 7 * 86_400 },
   );
   const hit = geo[0];
   if (!hit) throw new Error(`목적지 지오코딩 실패: ${city}`);
@@ -26,7 +26,7 @@ export async function resolveContextLive(city: string, query: TripQuery): Promis
   try {
     const cc = await fetchJson<{ currencies?: Record<string, unknown> }[]>(
       `https://restcountries.com/v3.1/alpha/${country_code}?fields=currencies`,
-      { timeoutMs: 3_000 }, // 통화 조회가 컨텍스트 예산(8s)을 넘기지 않도록 상한
+      { timeoutMs: 3_000, cacheSec: 7 * 86_400 }, // 통화 조회가 컨텍스트 예산(8s)을 넘기지 않도록 상한
     );
     const code = Object.keys(cc[0]?.currencies ?? {})[0];
     if (code) currency_code = code;

@@ -10,27 +10,9 @@ import type { TravelParty } from "@/agents/types";
 import { totalTravelers } from "@/agents/types";
 import { verified } from "@/core/factory/make-fact";
 import { isRenderable, hasSourcedValue } from "@/core/types/verified-fact";
-
-/**
- * 계획용 가정치(§0 정직성: '사실'이 아니라 '가정'임을 low + 추정 출처로 명시).
- * 실제 예약가가 아니므로 절대 high/medium 으로 올리지 않는다.
- */
-export const BUDGET_ASSUMPTIONS = {
-  lodging_per_night_per_person_krw: 90_000, // 3성급 기준 가정
-  food_per_meal_by_level_krw: { 1: 8_000, 2: 15_000, 3: 30_000, 4: 60_000 } as Record<number, number>,
-  food_default_meal_krw: 15_000,
-  meals_per_day: 3,
-  local_transport_per_day_per_person_krw: 12_000,
-  intercity_per_km_krw: { train: 200, car: 150, flight: 60 } as Record<string, number>,
-  flight_base_krw: 120_000,
-} as const;
-
-/** 최소비용(budget) 등급 가정 — 예산 초과 시 사용. */
-export const BUDGET_ASSUMPTIONS_MIN = {
-  lodging_per_night_per_person_krw: 40_000, // 게스트하우스/저가 숙소
-  food_meal_multiplier: 0.6, // 가성비 식사
-  local_transport_per_day_per_person_krw: 8_000,
-} as const;
+import { knownAdmission } from "@/catalog/admissions";
+import { admissionGuess } from "@/lib/price";
+import { BUDGET_ASSUMPTIONS, BUDGET_ASSUMPTIONS_MIN } from "./budget-rules";
 
 export type BudgetTier = "standard" | "budget";
 
@@ -93,6 +75,8 @@ export interface BudgetInput {
   /** 1인 왕복 항공료(원) — 조회된 항공편 요금이 없을 때 사용. */
   airfare_krw?: number;
   checkedAt?: string;
+  /** 요금 자료가 없는 곳의 입장료를 나라 물가로 어림할 때 쓴다. */
+  country_code?: string;
 }
 
 /**
@@ -158,7 +142,8 @@ export function estimateBudget(input: BudgetInput): BudgetEstimate {
   const rate = domestic ? 1 : fx ? fx.value.krw_per_unit : null;
   if (rate !== null) {
     const feeLocal = input.pois.reduce((sum, p) => {
-      const fee = hasSourcedValue(p) ? p.value.admission_fee_local : null;
+      const known = hasSourcedValue(p) ? knownAdmission(p.value, input.country_code) : null;
+      const fee = known ? (known.upTo ?? known.amount) : hasSourcedValue(p) ? p.value.admission_fee_local : null;
       return sum + (typeof fee === "number" ? fee : 0);
     }, 0);
     if (feeLocal > 0) {
@@ -169,6 +154,17 @@ export function estimateBudget(input: BudgetInput): BudgetEstimate {
           : estimateMoney(admissionKrw, "입장료 합계(원화 기준)", checkedAt);
       push("admission", "입장료(조회된 요금 합계)", fact);
     }
+  }
+
+  // 금액 자료가 없는 유료 시설은 어림값을 따로 적는다
+  const guesses = input.pois.filter(hasSourcedValue).flatMap((p) => {
+    const known = !!knownAdmission(p.value, input.country_code) || typeof p.value.admission_fee_local === "number" || /^(무료|free)/i.test(p.value.details?.price ?? "");
+    const guess = known ? 0 : admissionGuess(p.value, input.country_code);
+    return guess ? [guess] : [];
+  });
+  if (guesses.length > 0) {
+    const sum = guesses.reduce((a, b) => a + b, 0) * heads;
+    push("admission", `입장료 예상(금액 자료 없는 ${guesses.length}곳)`, estimateMoney(sum, "시설 종류와 나라 물가로 어림", checkedAt));
   }
 
   // 6) 현지 교통

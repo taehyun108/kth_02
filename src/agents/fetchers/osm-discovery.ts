@@ -4,18 +4,7 @@ import type { PoiSeed, RestaurantSeed, HotelSeed, WikiArticle } from "../poi-bui
 import { classifyTags, notableFromTags } from "../poi-select";
 import type { OsmTags } from "../place-details";
 import { fetchJson } from "@/lib/http";
-
-interface OverpassEl {
-  lat?: number;
-  lon?: number;
-  center?: { lat: number; lon: number };
-  tags?: Record<string, string>;
-}
-interface OverpassResp {
-  elements: OverpassEl[];
-  /** 시간 초과 등 오류가 나면 채워진다. */
-  remark?: string;
-}
+import { overpassUnion, type OverpassEl } from "./overpass";
 
 const PRICE_MAP: Record<string, 1 | 2 | 3 | 4> = {
   cheap: 1,
@@ -256,34 +245,6 @@ export async function wikiNearbyWide(center: GeoPoint): Promise<WikiArticle[]> {
 }
 
 const around = (filter: string, at: GeoPoint, radius: number) => `${filter}(around:${radius},${at.lat},${at.lng});`;
-
-/** Overpass 공개 서버들. 앞 서버가 늦으면 다음 서버에도 물어 먼저 온 답을 쓴다. */
-const OVERPASS_MIRRORS = [
-  "https://overpass-api.de/api/interpreter",
-  "https://overpass.private.coffee/api/interpreter",
-  "https://overpass.kumi.systems/api/interpreter",
-];
-const HEDGE_MS = 2_500;
-
-/** 여러 조건의 합집합 조회. 모든 서버가 실패하면 null. */
-async function overpassUnion(statements: string[], limit: number): Promise<OverpassEl[] | null> {
-  const q = `[out:json][timeout:10];(${statements.join("")});out center tags ${limit};`;
-  const done = new AbortController();
-  const ask = async (mirror: string, i: number): Promise<OverpassEl[]> => {
-    await new Promise((r) => setTimeout(r, i * HEDGE_MS));
-    if (done.signal.aborted) throw new Error("already answered");
-    const data = await fetchJson<OverpassResp>(`${mirror}?data=${encodeURIComponent(q)}`, { timeoutMs: 9_000 });
-    if (!data.elements || (data.elements.length === 0 && data.remark)) throw new Error("overpass error");
-    return data.elements;
-  };
-  try {
-    return await Promise.any(OVERPASS_MIRRORS.map(ask));
-  } catch {
-    return null;
-  } finally {
-    done.abort();
-  }
-}
 
 function coord(el: OverpassEl): GeoPoint | null {
   const lat = el.lat ?? el.center?.lat;
