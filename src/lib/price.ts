@@ -133,6 +133,7 @@ const UNIT: Record<string, string> = {
 
 /** 확인한 입장료를 "18유로부터 (약 30,600원)" 꼴로. */
 export function admissionLabel(a: Admission, cc: string, fx: CurrencyInfo | null | undefined): { amount: string; krw: string } {
+  if (a.status) return { amount: a.status, krw: "" };
   if (a.amount === 0) return { amount: "무료", krw: "" };
   const unit = UNIT[cc.toUpperCase()] ?? "";
   const span = (f: (n: number) => string) => (a.upTo ? `${f(a.amount)}~${f(a.upTo)}` : f(a.amount));

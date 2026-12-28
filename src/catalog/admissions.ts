@@ -16,9 +16,11 @@ export interface Admission {
   /** 날짜별 요금이라 이 금액부터 시작하는 곳. */
   from?: boolean;
   note?: string;
+  /** 표를 살 수 없는 곳(내부 비공개, 투어 중단)은 금액 대신 이 상태를 보여준다. 이때 amount 는 0. */
+  status?: string;
   source: CatalogSource;
 }
-type Row = [names: string[], amount: number | [number, number], note?: string | undefined, from?: true];
+type Row = [names: string[], amount: number | [number, number] | { status: string }, note?: string | undefined, from?: true];
 
 const FEES: { cc: string; source: CatalogSource; rows: Row[] }[] = [
   // ── 한국 ──
@@ -319,6 +321,26 @@ const FEES: { cc: string; source: CatalogSource; rows: Row[] }[] = [
     source: { name: "Barcelona Urbana 티비다보 안내", url: "https://barcelonaurbana.com/en/blog/tibidabo-barcelona-guide" },
     rows: [[["사그랏 코르", "사그라트 코르 성당", "Temple Expiatori del Sagrat Cor"], 0, "탑 승강기는 4유로"]],
   },
+  {
+    cc: "ES",
+    source: { name: "ElNacional.cat", url: "https://www.elnacional.cat/ca/barcelona/pavellons-guell-antoni-gaudi-tornen-obrir-public_766842_102.html" },
+    rows: [[["구엘 별장", "구엘 파빌리온", "Güell Pavilions", "Pavellons Güell"], 6, "2022년 재개방 때 요금이에요. 휴관이라는 안내와 주말에 연다는 안내가 엇갈리니 가기 전에 확인하세요"]],
+  },
+  {
+    cc: "ES",
+    source: { name: "리세우 극장 공식", url: "https://liceubarcelona.cat/en/faqs" },
+    rows: [[["리세우 극장", "리세우 대극장", "Teatre del Liceu", "Gran Teatre del Liceu", "Liceu"], { status: "내부 투어 없음" }, "공연 표가 있어야 들어가며 공연마다 요금이 달라요"]],
+  },
+  {
+    cc: "ES",
+    source: { name: "Terra Hispania", url: "https://terrahispania.com/showplace/anella-olimpica-montjuic" },
+    rows: [[["올림픽 공원", "Anella Olímpica", "Olympic Ring"], 0, "광장은 11~3월 6~20시, 4~10월 6~22시. 행사 날과 그 전후에는 닫을 수 있어요"]],
+  },
+  {
+    cc: "ES",
+    source: { name: "irbarcelona", url: "https://irbarcelona.org/barcelona-monuments/torres-venecianes/" },
+    rows: [[["베네치아 탑", "베네치아 타워", "Venetian Towers", "Torres Venecianes"], { status: "밖에서 보는 곳" }, "안에는 특별 행사 때만 들어갈 수 있어요"]],
+  },
   // ── 프랑스 ──
   {
     cc: "FR",
@@ -400,8 +422,9 @@ const FEES: { cc: string; source: CatalogSource; rows: Row[] }[] = [
 const BY_NAME = new Map<string, Admission>();
 for (const { cc, source, rows } of FEES) {
   for (const [names, price, note, from] of rows) {
-    const [amount, upTo] = typeof price === "number" ? [price] : price;
-    const fee: Admission = { amount: amount!, source, ...(upTo ? { upTo } : {}), ...(note ? { note } : {}), ...(from ? { from } : {}) };
+    const [amount, upTo] = Array.isArray(price) ? price : [typeof price === "number" ? price : 0];
+    const status = typeof price === "object" && "status" in price ? price.status : undefined;
+    const fee: Admission = { amount, source, ...(status ? { status } : {}), ...(upTo ? { upTo } : {}), ...(note ? { note } : {}), ...(from ? { from } : {}) };
     for (const n of names) BY_NAME.set(`${cc}:${nameKey(n)}`, fee);
   }
 }

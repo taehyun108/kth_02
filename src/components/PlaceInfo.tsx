@@ -115,7 +115,7 @@ function Price({
         {krw && <span className="text-muted tabular-nums"> ({krw})</span>}
         {known.note && <span className="block text-xs text-muted">{known.note}</span>}
         <span className="block text-xs text-muted">
-          어른 1인,{" "}
+          {known.amount > 0 && "어른 1인, "}
           <a href={known.source.url} target="_blank" rel="noreferrer" className="text-brand underline">
             {known.source.name}
           </a>{" "}
