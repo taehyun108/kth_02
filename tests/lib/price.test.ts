@@ -72,6 +72,10 @@ describe("확인한 입장료", () => {
     expect(admissionLabel(fee, "ES", eur)).toEqual({ amount: "18유로", krw: expect.stringMatching(/^약 [\d,]+원$/) });
     expect(admissionLabel(knownAdmission({ name: "성산일출봉" }, "KR")!, "KR", null)).toEqual({ amount: "5,000원", krw: "" });
   });
+  it("표를 살 수 없는 곳은 무료가 아니라 상태를 적는다", () => {
+    const liceu = knownAdmission({ name: "Teatre del Liceu" }, "ES")!;
+    expect(admissionLabel(liceu, "ES", eur)).toEqual({ amount: "내부 투어 없음", krw: "" });
+  });
   it("표를 받지 않는 곳만 입장료가 없다고 한다", () => {
     expect(hasNoTicket({ name: "La Boqueria", location: at })).toBe(true);
     expect(hasNoTicket({ name: "Dihua Street", location: at })).toBe(true);
