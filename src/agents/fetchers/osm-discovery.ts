@@ -185,12 +185,14 @@ export async function discoverHotels(center: GeoPoint, radius = 6000, limit = 20
     const kindTag = tags["tourism"];
     const kind = kindTag === "hostel" || kindTag === "guest_house" ? kindTag : "hotel";
     const notable = Boolean(tags["wikidata"] || tags["wikipedia"]);
+    const website = tags["website"] ?? tags["contact:website"];
     const seed: HotelSeed = {
       ...nm,
       location: loc,
       kind,
       ...(stars ? { stars } : {}),
       ...(notable ? { notable: true } : {}),
+      ...(website && /^https?:\/\//.test(website) ? { website } : {}),
     };
     return [seed];
   });

@@ -352,6 +352,9 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
                   ? () => show({ ...trip, itinerary: trip.undo[trip.undo.length - 1]! }, trip.undo.slice(0, -1))
                   : undefined
               }
+              onRates={(apply) =>
+                show({ ...trip, itinerary: apply(trip.itinerary), original: apply(trip.original) }, trip.undo.map(apply))
+              }
               onReset={() => show({ ...trip, itinerary: trip.original }, [...trip.undo.slice(-19), trip.itinerary])}
             />
           )}

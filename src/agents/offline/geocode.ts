@@ -1,6 +1,6 @@
 import "server-only";
 import cities from "all-the-cities";
-import countryToCurrency from "country-to-currency";
+import { currencyOf } from "@/lib/currency";
 import { matchPlace } from "@/catalog";
 import type { GeoContext, TripQuery } from "../types";
 import type { GeoPoint } from "@/core/types/domains";
@@ -63,9 +63,8 @@ export function offlineGeocode(city: string, countryCode?: string): OfflineConte
   }
   if (!best) return null;
   const [lng, lat] = best.loc.coordinates;
-  const currency =
-    (countryToCurrency as Record<string, string>)[best.country] ?? "USD";
-  return { center: { lat, lng }, country_code: best.country, currency_code: currency };
+  const currency_code = currencyOf(best.country);
+  return currency_code ? { center: { lat, lng }, country_code: best.country, currency_code } : null;
 }
 
 /** 여행지 목록에 있는 도시면 확인해 둔 좌표를 바로 쓴다(동명 도시 혼동·외부 지연 방지). */
@@ -76,7 +75,7 @@ export function resolveContextFromCatalog(city: string, query: TripQuery): GeoCo
     destination: city,
     center: { lat: p.loc[0], lng: p.loc[1] },
     country_code: p.cc,
-    currency_code: (countryToCurrency as Record<string, string>)[p.cc] ?? "USD",
+    currency_code: currencyOf(p.cc)!,
   };
 }
 

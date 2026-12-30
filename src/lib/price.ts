@@ -1,5 +1,6 @@
 import type { Admission } from "@/catalog/admissions";
 import type { CurrencyInfo, Poi, Restaurant } from "@/core/types/domains";
+import { approxLocal, currencyOf, money, rateOfCountry } from "@/lib/currency";
 import { isMuseum } from "@/planner/stay";
 
 /**
@@ -48,44 +49,72 @@ export function rangeLabel([lo, hi]: Range): string {
   return lo === hi ? `약 ${won(lo)}원` : `약 ${won(lo)}~${won(hi)}원`;
 }
 
-/** 원화 어림값을 현지 돈으로. 환율을 모르거나 원화를 쓰는 곳이면 빈 문자열. */
-export function localRange([lo, hi]: Range, fx: CurrencyInfo | null | undefined): string {
-  if (!fx || fx.code === "KRW" || !(fx.krw_per_unit > 0)) return "";
-  const f = (n: number) => {
-    const v = n / fx.krw_per_unit;
-    const step = v >= 10_000 ? 1_000 : v >= 1_000 ? 100 : v >= 100 ? 10 : 1;
-    return won(Math.max(step, Math.round(v / step) * step));
-  };
-  return `${f(lo)}${f(lo) === f(hi) ? "" : `~${f(hi)}`} ${fx.code}`;
+/** 어림값을 현지 돈 먼저, 원화를 뒤에. 환율을 모르거나 원화를 쓰는 곳이면 원화만. */
+export function estimateLabel(range: Range, fx: CurrencyInfo | null | undefined): { main: string; krw: string } {
+  const krw = rangeLabel(range);
+  return fx && fx.code !== "KRW" ? { main: approxLocal(range, fx), krw } : { main: krw, krw: "" };
 }
 
 const NUM = String.raw`\d+(?:,\d{3})*(?:[.,]\d{1,2}(?!\d))?`;
 /** "1,200" 과 유럽식 "2,50" 을 모두 읽는다. */
-const numberIn = (t: string) => Number(new RegExp(NUM).exec(t)?.[0].replace(/,(?=\d{3})/g, "").replace(",", "."));
-const MONEY = String.raw`(?:US\$|[€¥$£₩฿])\s?${NUM}|${NUM}\s?(?:[€₩฿]|(?:EUR|JPY|KRW|USD|GBP|THB|CNY|TWD|VND|SGD|HKD|MYR|IDR|PHP|CHF|AUD|CAD|NZD|CZK|HUF|PLN|DKK|NOK|TRY)\b)`;
-/** 현지에서 쓰는 화폐 표기. */
-const LOCAL_UNIT: Record<string, string> = { zł: "PLN", zl: "PLN", kč: "CZK", ft: "HUF" };
-const SYMBOL: Record<string, string[]> = { "€": ["EUR"], "¥": ["JPY", "CNY"], "£": ["GBP"], "₩": ["KRW"], "฿": ["THB"], "US$": ["USD"], $: ["USD", "SGD", "HKD", "TWD", "AUD", "CAD", "NZD", "MXN"] };
+const numberIn = (t: string) => Number(t.replace(/,(?=\d{3})/g, "").replace(",", "."));
 
-function toKrw(text: string, fx: CurrencyInfo | null | undefined): number | null {
-  const n = numberIn(text);
-  const unit = text.replace(/[\d,.\s]/g, "");
-  const code = fx?.code;
-  if (!n || !fx || code === "KRW" || !(unit === code || SYMBOL[unit]?.includes(code!))) return null;
-  const v = n * fx.krw_per_unit;
-  return v < 1_000 ? Math.round(v / 10) * 10 : Math.round(v / 100) * 100;
+/** 자료에 나오는 화폐 표기 → 통화. 앞에 붙는 기호와 뒤에 붙는 말을 따로 둔다. */
+const BEFORE: Record<string, string> = {
+  "US$": "USD", "NT$": "TWD", "HK$": "HKD", "MOP$": "MOP", "S$": "SGD", "A$": "AUD", "C$": "CAD", "CA$": "CAD", "NZ$": "NZD", "MX$": "MXN",
+  "€": "EUR", "£": "GBP", "₩": "KRW", "฿": "THB", "₫": "VND", "₱": "PHP", "₹": "INR", "₺": "TRY", "₪": "ILS", "₸": "KZT", "₮": "MNT", RM: "MYR", Rp: "IDR", CHF: "CHF",
+};
+const AFTER: Record<string, string> = {
+  "€": "EUR", euro: "EUR", euros: "EUR", "₩": "KRW", won: "KRW", 원: "KRW", 엔: "JPY", yen: "JPY", 円: "JPY", yuan: "CNY", rmb: "CNY", 元: "", "฿": "THB", baht: "THB",
+  "₫": "VND", đ: "VND", dong: "VND", đồng: "VND", vnđ: "VND", zł: "PLN", zl: "PLN", kč: "CZK", ft: "HUF", ringgit: "MYR", rupiah: "IDR", pesos: "", "£": "GBP",
+};
+/** 여러 나라가 같이 쓰는 기호는 그 나라 돈으로 읽는다. */
+const SHARED: Record<string, string[]> = {
+  $: ["USD", "SGD", "HKD", "TWD", "AUD", "CAD", "NZD", "MXN", "BND"], "¥": ["JPY", "CNY"], 元: ["TWD", "CNY"], pesos: ["PHP", "MXN"],
+};
+const CODES = "EUR|JPY|KRW|USD|GBP|THB|CNY|TWD|NTD|VND|SGD|HKD|MOP|MYR|IDR|PHP|CHF|AUD|CAD|NZD|CZK|HUF|PLN|DKK|NOK|SEK|TRY|INR|ILS|AED|QAR|MXN|LAK|KHR|MMK|KZT|UZS|KGS|MNT|NPR|LKR|BDT|ETB|BND";
+const alt = (o: Record<string, string>) => Object.keys(o).sort((a, b) => b.length - a.length).map((k) => k.replace("$", "\\$")).join("|");
+const PRE = String.raw`(?<![\p{L}])(?:${alt(BEFORE)}|[¥$]|${CODES})`;
+const POST = String.raw`(?:${alt(AFTER)}|${CODES})(?!\p{L})`;
+const DASH = String.raw`\s?[-~]\s?`;
+const MONEY = String.raw`(?:(${PRE})\s?(${NUM})(?:${DASH}(?:${PRE}\s?)?(${NUM}))?|(${NUM})(?:\s?(?:${POST}))?(?:${DASH}(${NUM}))?\s?(${POST}))`;
+
+export interface Amount {
+  values: number[];
+  code: string;
+}
+function amountOf(m: RegExpExecArray | null, local: string | undefined): Amount | null {
+  if (!m) return null;
+  const [, pre, a1, b1, a2, b2, post] = m;
+  const mark = (pre ?? post)!;
+  const shared = SHARED[mark];
+  const code = shared
+    ? (shared.find((c) => c === local) ?? shared[0]!)
+    : (BEFORE[mark] ?? AFTER[mark.toLowerCase()] ?? (mark.toUpperCase() === "NTD" ? "TWD" : mark.toUpperCase()));
+  const [lo, hi] = [numberIn((a1 ?? a2)!), b1 ?? b2 ? numberIn((b1 ?? b2)!) : undefined];
+  if (hi === undefined) return { values: [lo], code };
+  // "200-300,000 dong" 은 앞의 천 단위를 줄여 쓴 것이다
+  const low = lo < 1_000 && hi >= 1_000 * lo * 0.5 && hi >= 10_000 ? lo * 1_000 : lo;
+  return { values: low < hi ? [low, hi] : [low], code };
 }
 
-/** 영어 요금 안내 → 대표 금액(어른 기준)과 뜻이 확실한 조건들. */
-export function koreanPrice(raw: string, fx?: CurrencyInfo | null): { amount: string; krw: string; notes: string[]; partial: boolean } {
-  const text = raw
-    .replace(/[–—]/g, "-")
-    .replace(/\s+/g, " ")
-    .replace(/(\d)\s?(zł|zl|Kč|Ft)(?![\p{L}])/giu, (_, n: string, u: string) => `${n} ${LOCAL_UNIT[u.toLowerCase()]}`);
-  const english = /[a-z]{4,}/i.test(text.replace(new RegExp(MONEY, "g"), ""));
-  const adult = new RegExp(String.raw`(?:adults?|general|regular)\b[^€¥$£₩฿\d]{0,20}(${MONEY})(?:\s?-\s?(${MONEY}))?`, "i").exec(text);
-  const first = adult ?? new RegExp(`(${MONEY})(?:\\s?-\\s?(${MONEY}))?`).exec(text);
-  const tidy = (m: string) => (/₩|KRW/.test(m) ? `${won(numberIn(m))}원` : m.trim());
+const tidyText = (raw: string) => raw.replace(/[–—]/g, "-").replace(/\s+/g, " ").trim();
+/** 요금 안내 글에서 어른 기준 금액을 읽는다. 어른 요금이 따로 적혀 있으면 그것을, 아니면 처음 나온 금액을 쓴다. */
+export function amountIn(raw: string, local: string | undefined): Amount | null {
+  const text = tidyText(raw);
+  if (/^free\b/i.test(text)) return null;
+  const adult = new RegExp(String.raw`(?:adults?|general|regular)\b[^€¥$£₩฿₫\d]{0,20}?${MONEY}`, "iu").exec(text);
+  return amountOf(adult ?? new RegExp(MONEY, "iu").exec(text), local);
+}
+
+const roundKrw = (v: number) => (v < 1_000 ? Math.round(v / 10) * 10 : Math.round(v / 100) * 100);
+
+/** 영어 요금 안내 → 대표 금액(어른 기준, 현지 돈)과 원화, 뜻이 확실한 조건들. local 은 그 나라 통화. */
+export function koreanPrice(raw: string, fx?: CurrencyInfo | null, local: string | undefined = fx?.code): { amount: string; krw: string; notes: string[]; partial: boolean } {
+  const text = tidyText(raw);
+  const english = /[a-z]{4,}/i.test(text.replace(new RegExp(MONEY, "giu"), ""));
+  const free = /^free\b/i.test(text);
+  const found = amountIn(raw, local);
   const notes: string[] = [];
   if (english) {
     const add = (re: RegExp, f: (m: RegExpExecArray) => string) => {
@@ -99,11 +128,11 @@ export function koreanPrice(raw: string, fx?: CurrencyInfo | null): { amount: st
     add(/\bbook(?:ing)?\b[^.;]*\b(?:recommended|advis|required|advance)|\badvance booking/i, () => "예매 권장");
     add(/\bcheaper online|\bon-?line\b/i, () => "온라인 예매 요금 따로 있음");
   }
-  const free = /^free\b/i.test(text);
-  const krw = first ? [first[1]!, first[2]].flatMap((m) => (m ? (toKrw(m, fx) ?? []) : [])) : [];
+  // 다른 나라 돈의 환율은 곱하지 않는다
+  const krw = found && fx && found.code !== "KRW" && found.code === fx.code ? found.values.map((v) => won(roundKrw(v * fx.krw_per_unit))) : [];
   return {
-    amount: first && !free ? [first[1], first[2]].filter((m): m is string => !!m).map(tidy).join("~") : free ? "무료" : english ? "" : raw,
-    krw: krw.length > 0 ? `약 ${krw.map(won).join("~")}원` : "",
+    amount: found ? money(found.values, found.code) : free ? "무료" : english ? "" : raw,
+    krw: krw.length > 0 ? `약 ${krw.join("~")}원` : "",
     notes: [...new Set(notes)],
     partial: english,
   };
@@ -132,19 +161,16 @@ export function admissionGuess(p: Poi, cc: string | undefined): number | null {
   return null;
 }
 
-const UNIT: Record<string, string> = {
-  PL: "즈워티", KR: "원", JP: "엔", TW: "대만달러", VN: "동", TH: "밧", SG: "싱가포르달러", GB: "파운드", ES: "유로", FR: "유로", IT: "유로", NL: "유로", GR: "유로",
-};
-
-/** 확인한 입장료를 "18유로부터 (약 30,600원)" 꼴로. */
+/** 확인한 입장료를 "18유로부터 (약 30,600원)" 꼴로. 환율이 그 나라 돈의 것이 아니면 원화를 적지 않는다. */
 export function admissionLabel(a: Admission, cc: string, fx: CurrencyInfo | null | undefined): { amount: string; krw: string } {
   if (a.status) return { amount: a.status, krw: "" };
   if (a.amount === 0) return { amount: "무료", krw: "" };
-  const unit = UNIT[cc.toUpperCase()] ?? "";
-  const span = (f: (n: number) => string) => (a.upTo ? `${f(a.amount)}~${f(a.upTo)}` : f(a.amount));
-  const rate = fx && fx.code !== "KRW" && unit !== "원" ? fx.krw_per_unit : 0;
-  const krw = (n: number) => won(Math.round((n * rate) / 100) * 100);
-  return { amount: `${span(won)}${unit}${a.from ? "부터" : ""}`, krw: rate > 0 ? `약 ${span(krw)}원` : "" };
+  const values = a.upTo ? [a.amount, a.upTo] : [a.amount];
+  const rate = rateOfCountry(fx, cc);
+  return {
+    amount: `${money(values, currencyOf(cc) ?? "")}${a.from ? "부터" : ""}`,
+    krw: rate ? `약 ${values.map((n) => won(roundKrw(n * rate.krw_per_unit))).join("~")}원` : "",
+  };
 }
 
 /** 여행 안내나 지도에 가격 수준만 적힌 식당. */

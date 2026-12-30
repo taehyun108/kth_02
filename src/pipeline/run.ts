@@ -1,3 +1,4 @@
+import { HOTEL_CLASSES, hotelClass } from "@/lib/lodging";
 import type { TripQuery, GeoContext } from "@/agents/types";
 import type { VerifiedFact } from "@/core/types/verified-fact";
 import type {
@@ -73,7 +74,12 @@ export async function runPipeline(query: TripQuery, deps: PipelineDeps): Promise
   // 국가 단위 정보(통화/입국정보) + 출발지 항공: 한 번만
   const national = first
     ? Promise.all([
-        safe(() => deps.collectCurrency(first), null, 12_000),
+        // 나라가 여럿이면 통화마다 한 번씩
+        Promise.all(
+          ctxs
+            .filter((c, i): c is GeoContext => !!c && ctxs.findIndex((o) => o?.currency_code === c.currency_code) === i)
+            .map((c) => safe(() => deps.collectCurrency(c), null, 12_000)),
+        ),
         safe(() => deps.collectLogistics(first, query), null, 12_000),
         safe(() => deps.collectFlights(first, query), [] as VerifiedFact<FlightOption>[], 12_000),
       ])
@@ -94,7 +100,9 @@ export async function runPipeline(query: TripQuery, deps: PipelineDeps): Promise
 
   const firstCtx = resolved[0]!.ctx!;
 
-  const [currency, logistics, flights] = await national;
+  const [rates, logistics, flights] = await national;
+  const currency = rates[0] ?? null;
+  const currencies = rates.slice(1).filter((f) => f !== null && f.value !== null) as VerifiedFact<CurrencyInfo>[];
 
   const days = await confirmDays(bundles.flatMap((b) => b.days), deps);
   const placedPlaces = days.flatMap((d) => d.items);
@@ -107,7 +115,7 @@ export async function runPipeline(query: TripQuery, deps: PipelineDeps): Promise
   // 도시별 추천 숙소: 동선(관광지 중심) 근접 + OSM 품질신호 순으로 상위 6곳
   const lodging: CityLodging[] = resolved.map((b) => ({
     city: b.city,
-    options: rankHotels(b.hotels, b.pois, b.ctx!.center),
+    options: rankHotels(b.hotels, b.days.flatMap((d) => d.items.flatMap((i) => i.place.value?.location ?? [])), b.ctx!.center),
   }));
 
   const poiCount = allPois.filter(hasSourcedValue).length;
@@ -136,8 +144,11 @@ export async function runPipeline(query: TripQuery, deps: PipelineDeps): Promise
 
   // 예산 (검증 통과 데이터만 사용). 국내(KR)면 원화 기준.
   const domestic = firstCtx.country_code === "KR";
+  const ccOf = new Map(resolved.map((b) => [b.city, b.ctx!.country_code] as const));
   const baseBudgetInput = {
     currency,
+    currencies,
+    poi_countries: days.flatMap((d) => d.items.flatMap((i) => (i.kind === "poi" ? [ccOf.get(d.city)] : []))),
     // 입장료·식비는 실제로 일정에 들어간 곳만 센다.
     pois: placedPois,
     food: placedFood,
@@ -164,6 +175,7 @@ export async function runPipeline(query: TripQuery, deps: PipelineDeps): Promise
     ...weather,
     ...flights,
     ...(currency ? [currency] : []),
+    ...currencies,
     ...(logistics ? [logistics] : []),
   ];
 
@@ -178,12 +190,13 @@ export async function runPipeline(query: TripQuery, deps: PipelineDeps): Promise
     country_code: firstCtx.country_code,
     alternatives,
     destination_center: firstCtx.center,
-    cities: resolved.map((b) => ({ name: b.city, center: b.ctx!.center })),
+    cities: resolved.map((b) => ({ name: b.city, center: b.ctx!.center, country_code: b.ctx!.country_code })),
     days,
     lodging,
     transfers,
     budget,
     currency,
+    ...(currencies.length > 0 ? { currencies } : {}),
     weather,
     logistics,
     flights,
@@ -401,27 +414,18 @@ function fallbackRoute(places: Place[], days: number): RoutePlan {
 }
 
 /**
- * 도시 추천 숙소 랭킹 — 실존 OSM 호텔을 '동선 중심(관광지 평균 좌표) 근접 + 품질신호'로
- * 정렬해 상위 6곳. 리뷰·요금을 지어내지 않고(§0) 근접도/성급/위키등재만 근거로 한다.
+ * 도시 추천 숙소: 지도에 실제로 있는 숙소를 방문지와 가까운 순으로 세우되, 성급이 높은 곳만 나오지 않게
+ * 고급·일반·실속에서 두 곳씩 먼저 뽑는다. 요금과 평점은 자료가 없어 쓰지도 지어내지도 않는다(§0).
  */
-function rankHotels(
-  hotels: VerifiedFact<Hotel>[],
-  pois: VerifiedFact<Poi>[],
-  cityCenter: GeoPoint,
-): VerifiedFact<Hotel>[] {
-  const sourced = hotels.filter(hasSourcedValue);
-  if (sourced.length === 0) return [];
-  const poiPts = pois.filter(hasSourcedValue).map((p) => p.value.location);
-  const center = poiPts.length > 0 ? centroidOf(poiPts) : cityCenter;
-  const score = (f: (typeof sourced)[number]): number => {
-    const h = f.value;
-    const km = haversineMeters(h.location, center) / 1000;
-    let s = -km; // 동선 중심에 가까울수록 높음(가성비·이동편의)
-    if (h.stars) s += h.stars * 0.6; // 성급(있을 때만)
-    if (h.kind === "hostel" || h.kind === "guest_house") s += 0.3; // 가성비 유형 소폭 우대
-    return s;
-  };
-  return [...sourced].sort((a, b) => score(b) - score(a)).slice(0, 6);
+function rankHotels(hotels: VerifiedFact<Hotel>[], visits: GeoPoint[], cityCenter: GeoPoint): VerifiedFact<Hotel>[] {
+  const center = visits.length > 0 ? centroidOf(visits) : cityCenter;
+  const score = (h: Hotel) =>
+    -haversineMeters(h.location, center) / 1000 + (h.notable ? 0.8 : 0) + (h.website ? 0.4 : 0) + (h.name_ko || h.name_en ? 0.2 : 0);
+  const sorted = hotels.filter(hasSourcedValue).sort((a, b) => score(b.value) - score(a.value));
+  const picks = HOTEL_CLASSES.flatMap((c) => sorted.filter((f) => hotelClass(f.value) === c).slice(0, 2));
+  return [...picks, ...sorted.filter((f) => !picks.includes(f)).slice(0, 6 - picks.length)].sort(
+    (a, b) => HOTEL_CLASSES.indexOf(hotelClass(a.value)) - HOTEL_CLASSES.indexOf(hotelClass(b.value)),
+  );
 }
 
 function centroidOf(pts: GeoPoint[]): GeoPoint {
