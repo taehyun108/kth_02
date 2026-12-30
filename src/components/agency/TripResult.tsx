@@ -3,7 +3,7 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import type { Itinerary } from "@/core/types/itinerary";
 import type { VerifiedFact } from "@/core/types/verified-fact";
-import { cityKo, type Destination, type Place } from "@/catalog";
+import { CATALOG_CHECKED_AT, cityKo, PLACES_CHECKED_AT, type Destination, type Place } from "@/catalog";
 import { BudgetBreakdown } from "@/components/BudgetBreakdown";
 import { ConceptSummary } from "@/components/ConceptSummary";
 import { FareSearch } from "@/components/FareSearch";
@@ -71,6 +71,15 @@ export function TripResult({
     back: it.query.end_date,
   });
 
+  const usual =
+    route?.from !== "SEL"
+      ? undefined
+      : dest
+        ? { krw: dest.flight.fare_mid_krw, checked_at: CATALOG_CHECKED_AT }
+        : place?.air?.fare_krw
+          ? { krw: place.air.fare_krw, checked_at: PLACES_CHECKED_AT }
+          : undefined;
+
   return (
     <div className="space-y-4">
       <div>
@@ -89,7 +98,7 @@ export function TripResult({
       {route && (
         <section className="panel p-4">
           <h3 className="mb-2 font-bold">최저가 항공권</h3>
-          <FareSearch key={Object.values(route).join()} trip={route} auto />
+          <FareSearch key={Object.values(route).join()} trip={route} usual={usual} auto />
         </section>
       )}
 

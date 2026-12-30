@@ -22,7 +22,18 @@ async function load(t: RoundTrip, stops: "nonstop" | "any"): Promise<State> {
  * 직항 우선 왕복 최저가. auto 면 화면에 나오자마자 찾고, 아니면 버튼을 눌러 찾는다.
  * 구간이나 날짜가 바뀌면 다시 찾아야 하므로 부모가 key 로 구분해 새로 띄운다.
  */
-export function FareSearch({ trip, auto = false, onApply }: { trip: RoundTrip; auto?: boolean; onApply?: (fare: Fare) => void }) {
+export function FareSearch({
+  trip,
+  auto = false,
+  usual,
+  onApply,
+}: {
+  trip: RoundTrip;
+  auto?: boolean;
+  /** 실시간 요금을 못 보여줄 때 대신 알려 줄 평소 직항 요금(1인 왕복)과 조회한 날. */
+  usual?: { krw: number; checked_at: string } | undefined;
+  onApply?: (fare: Fare) => void;
+}) {
   const [main, setMain] = useState<State>({ status: auto ? "pending" : "idle" });
   const [any, setAny] = useState<State>({ status: "idle" });
   const { from, to, depart, back, domestic } = trip;
@@ -47,7 +58,13 @@ export function FareSearch({ trip, auto = false, onApply }: { trip: RoundTrip; a
       )}
       <div aria-live="polite" className="space-y-2">
         {main.status === "pending" && <p className="text-muted">직항 최저가를 찾고 있습니다. 30초쯤 걸릴 수 있습니다.</p>}
-        {main.status === "off" && <p className="text-muted">앱 안에서 가격을 보여 주는 기능은 아직 연결 전입니다. 아래에서 이 날짜의 직항 요금을 바로 볼 수 있습니다.</p>}
+        {(main.status === "off" || main.status === "error") && usual && (
+          <p>
+            평소 직항 왕복 1인 <b className="tabular-nums">{krw(usual.krw)}</b> 안팎{" "}
+            <span className="text-xs text-muted">(인천 출발, {usual.checked_at} 조회)</span>
+          </p>
+        )}
+        {main.status === "off" && <p className="text-muted">이 날짜의 실시간 요금은 아래 검색에서 볼 수 있습니다. 날짜와 직항 조건을 채워 두었습니다.</p>}
         {main.status === "error" && (
           <p className="text-muted">
             지금은 요금을 불러오지 못했습니다.{" "}

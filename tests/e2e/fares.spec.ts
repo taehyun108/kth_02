@@ -42,3 +42,13 @@ test("가격 조회가 연결되지 않으면 직행 검색 링크를 보여준�
   await page.getByRole("button", { name: "이 날짜 최저가 항공권 찾기" }).click();
   await expect(page.getByRole("link", { name: /네이버항공권/ })).toHaveAttribute("href", /isDirect=true/);
 });
+
+test("완성된 일정 위에 평소 직항 요금과 검색 링크가 나온다", async ({ page }) => {
+  await page.route("**/api/fares?**", (r) => r.fulfill({ status: 501, json: { error: "not configured" } }));
+  await page.goto("/");
+  await page.getByRole("button", { name: /^다낭/ }).click();
+  await page.getByRole("button", { name: "일정 만들기" }).click();
+  const flights = page.locator("section", { has: page.getByRole("heading", { name: "최저가 항공권" }) }).last();
+  await expect(flights.getByText(/평소 직항 왕복 1인/)).toBeVisible({ timeout: 60_000 });
+  await expect(flights.getByRole("link", { name: /네이버항공권/ })).toBeVisible();
+});
