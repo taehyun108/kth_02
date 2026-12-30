@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { knownAdmission } from "@/catalog/admissions";
+import { closedOn, knownAdmission } from "@/catalog/admissions";
 import { admissionGuess, admissionLabel, hasNoTicket, dishPrice, koreanPrice, localRange, rangeLabel } from "@/lib/price";
 import { kindFromName } from "@/lib/korean";
 import { closedDaysKo } from "@/lib/opening-hours";
@@ -75,6 +75,16 @@ describe("확인한 입장료", () => {
   it("표를 살 수 없는 곳은 무료가 아니라 상태를 적는다", () => {
     const liceu = knownAdmission({ name: "Teatre del Liceu" }, "ES")!;
     expect(admissionLabel(liceu, "ES", eur)).toEqual({ amount: "내부 투어 없음", krw: "" });
+  });
+  it("휴관 중인 곳은 다시 여는 날까지만 뺀다", () => {
+    const chopin = { name: "Fryderyk Chopin Museum" };
+    expect(closedOn(chopin, "PL", "2027-01-29")).toBe(true);
+    expect(closedOn(chopin, "PL", "2027-07-01")).toBe(false);
+    expect(closedOn({ name: "Barbakan" }, "PL", "2027-01-29")).toBe(false);
+  });
+  it("현지 화폐 표기도 원화로 바꾼다", () => {
+    const pln = { ...eur, code: "PLN", krw_per_unit: 400 };
+    expect(koreanPrice("Adult: 30 zl; Students: 20 zl", pln)).toMatchObject({ amount: "30 PLN", krw: "약 12,000원" });
   });
   it("표를 받지 않는 곳만 입장료가 없다고 한다", () => {
     expect(hasNoTicket({ name: "La Boqueria", location: at })).toBe(true);
