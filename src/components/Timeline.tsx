@@ -271,7 +271,13 @@ function Stop({
             loading="lazy"
             decoding="async"
             className="aspect-[3/2] w-full rounded-lg bg-black/5 object-cover sm:max-w-md"
-            onError={(e) => e.currentTarget.parentElement?.setAttribute("hidden", "")}
+            onError={(e) => {
+              // 큰 사진을 못 받으면 작은 사진으로 한 번 더 시도하고, 그래도 안 되면 자리를 비운다
+              const img = e.currentTarget;
+              if (!img.srcset) return img.parentElement?.setAttribute("hidden", "");
+              img.removeAttribute("srcset");
+              img.src = thumb(v.photo!.url, 330);
+            }}
           />
           <figcaption className="mt-1 text-xs text-muted">
             <a href={v.photo.page} target="_blank" rel="noreferrer" className="underline">

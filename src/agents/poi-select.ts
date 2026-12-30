@@ -247,3 +247,8 @@ export function inferAllDay(name: string, categories: string[] | undefined): boo
   if (/universal|disney|studios|legoland|랜드|월드|테마파크|theme\s?park/.test(t)) return true;
   return (categories ?? []).includes("activity") && /park|land|world/.test(t);
 }
+
+/** 그 장소가 아니라 낱말을 풀이한 글. 이름이 흔한 낱말이면 위키백과가 이런 문서를 돌려준다("Barbican is a type of…"). */
+export function isGenericIntro(text: string | undefined): boolean {
+  return /^[^.]{0,80}\b(?:is|are) an? (?:\w+ )?(?:type|kind|form|class) of\b|\bmay (?:also )?refer to\b/i.test(text ?? "");
+}

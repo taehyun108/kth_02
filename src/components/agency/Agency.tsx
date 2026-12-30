@@ -10,6 +10,7 @@ import { flightRoute } from "@/lib/flight-links";
 import { krw } from "@/lib/format";
 import { loadTrip, saveTrip, type SavedTrip } from "@/lib/saved-trip";
 import { addDays, manwon, previewBudget } from "@/lib/trip";
+import { APP_VERSION, newerVersion, reloadTo, takeDraft, VERSION_HEADER } from "@/lib/app-version";
 import { CustomCities } from "./CustomCities";
 import { DestinationDetail } from "./DestinationDetail";
 import { DestinationPicker } from "./DestinationPicker";
@@ -36,7 +37,7 @@ class PlanError extends Error {}
 async function requestPlan(query: TripQuery): Promise<Itinerary> {
   const res = await fetch("/api/plan", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", [VERSION_HEADER]: APP_VERSION },
     body: JSON.stringify(query),
   });
   const body = (await res.json().catch(() => ({}))) as Itinerary & {
@@ -79,12 +80,29 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
   // 화면에 있는 일정. 고칠 때마다 이전 상태를 쌓아 되돌릴 수 있게 한다.
   const [trip, setTrip] = useState<(SavedTrip & { undo: Itinerary[] }) | null>(null);
   const [saved, setSaved] = useState<SavedTrip | null>(null);
-  useEffect(() => setSaved(loadTrip()), []);
   const show = (t: SavedTrip, undo: Itinerary[]) => {
     setTrip({ ...t, undo });
     setSaved(null);
     saveTrip({ itinerary: t.itinerary, original: t.original, ...(t.destId ? { destId: t.destId } : {}) });
   };
+
+  // 새 버전을 불러오느라 새로고침한 것이면 하던 일을 이어 간다
+  const [resume, setResume] = useState(false);
+  useEffect(() => {
+    const last = loadTrip();
+    const draft = takeDraft();
+    if (draft) {
+      setDestId(draft.destId);
+      setSpots(draft.spots);
+      setCustom(draft.custom);
+      setForm(draft.form);
+      setResume(draft.submit);
+    }
+    if (draft?.viewing && last) {
+      setTrip({ ...last, undo: [] });
+      requestAnimationFrame(() => resultRef.current?.scrollIntoView({ block: "start" }));
+    } else setSaved(last);
+  }, []);
 
   const dest = findDestination(destId);
   const place = dest ? undefined : findPlace(destId);
@@ -95,8 +113,30 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
 
   const [plan, setPlan] = useState<{ status: "idle" | "pending" | "done" } | { status: "error"; message: string }>({ status: "idle" });
   const pending = plan.status === "pending";
+  const reload = (version: string, submit: boolean) =>
+    reloadTo(version, { destId, spots, custom, form, submit, viewing: !submit && trip !== null });
+  // 며칠 열어 둔 화면으로 돌아왔을 때 새 버전이 있으면 바로 불러온다
+  const onReturn = useRef(() => {});
+  useEffect(() => {
+    onReturn.current = () => {
+      if (pending || document.visibilityState !== "visible") return;
+      void newerVersion().then((v) => v && reload(v, false));
+    };
+  });
+  useEffect(() => {
+    const check = () => onReturn.current();
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("pageshow", check);
+    return () => {
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("pageshow", check);
+    };
+  }, []);
+
   const make = async (v: { query: TripQuery; destId: string | undefined }) => {
     setPlan({ status: "pending" });
+    const version = await newerVersion();
+    if (version && reload(version, true)) return;
     void loadResult().catch(() => {}); // 일정을 기다리는 동안 결과 화면을 받아 둔다
     try {
       const itinerary = await requestPlan(v.query);
@@ -202,6 +242,13 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
       },
     });
   };
+
+  useEffect(() => {
+    if (!resume) return;
+    setResume(false);
+    submit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 맡겨 둔 입력값이 되돌아온 뒤 한 번만 이어서 만든다
+  }, [resume]);
 
   const title = dest ? dest.title : place ? place.ko : cities.map(cityKo).join(" · ") || "다른 도시";
   const cta = pending ? "일정 만드는 중" : "일정 만들기";

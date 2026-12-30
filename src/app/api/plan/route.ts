@@ -3,6 +3,7 @@ import { TripQuerySchema } from "@/agents/schema";
 import { runPipeline } from "@/pipeline/run";
 import { liveDeps } from "@/pipeline/live-deps";
 import { rateLimit, clientKey } from "@/lib/rate-limit";
+import { VERSION_HEADER } from "@/lib/app-version";
 import type { TripQuery } from "@/agents/types";
 
 export const runtime = "nodejs";
@@ -43,6 +44,15 @@ export async function POST(req: Request) {
     return NextResponse.json(
       { error: "invalid TripQuery", issues: parsed.error.issues },
       { status: 422 },
+    );
+  }
+
+  // 버전을 보내지 않는 화면은 새 버전을 스스로 불러오지 못하는 예전 화면이다. 입장료와 사진이 빠진 채로
+  // 보여 주는 대신 새로고침을 안내한다. 예전 화면은 timeout 이 있을 때만 error 문구를 그대로 보여 준다.
+  if (!req.headers.has(VERSION_HEADER)) {
+    return NextResponse.json(
+      { error: "앱이 새로 바뀌었어요. 화면을 새로고침한 뒤 다시 만들어 주세요.", timeout: true },
+      { status: 409 },
     );
   }
 
