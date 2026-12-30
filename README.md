@@ -16,7 +16,7 @@ pnpm install
 pnpm test          # 코어(스키마·팩토리·판정) 단위 테스트
 pnpm dev           # http://localhost:3000, /api/health 로 Phase 0 상태 확인
 ```
-API 키가 하나도 없어도 폴백 소스(Open-Meteo / OSM·Overpass / OSRM / exchangerate.host)로 동작한다.
+API 키가 하나도 없어도 폴백 소스(Open-Meteo / OSM·Overpass / OSRM / currency-api)로 동작한다.
 `.env.example` 을 `.env.local` 로 복사해 키를 넣으면 정확도 높은 소스로 업그레이드된다.
 
 ## 아키텍처

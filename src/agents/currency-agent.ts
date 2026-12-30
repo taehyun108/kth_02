@@ -4,6 +4,7 @@ import type { SourceReader } from "./types";
 import type { CurrencyArgs } from "./fetchers/currency";
 import { verify } from "@/core/verification/verifier";
 import { numericRatioOn } from "@/core/verification/observation";
+import { plausibleRate } from "@/core/verification/rate-reference";
 import { TOLERANCE } from "@/core/verification/tolerance";
 import { unverified } from "@/core/factory/make-fact";
 
@@ -18,7 +19,7 @@ export async function currencyAgent(
 ): Promise<VerifiedFact<CurrencyInfo>> {
   const settled = await Promise.allSettled(readers.map((r) => r(args)));
   const observations = settled.flatMap((s) =>
-    s.status === "fulfilled" ? s.value : [],
+    s.status === "fulfilled" ? s.value.filter((o) => o.value.code === args.code && plausibleRate(o.value.code, o.value.krw_per_unit)) : [],
   );
 
   if (observations.length === 0) {

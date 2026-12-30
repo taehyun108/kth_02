@@ -28,6 +28,11 @@ const fxReader = (
 ];
 
 describe("currency-agent", () => {
+  it("다른 통화이거나 자릿수가 틀린 환율은 버린다", async () => {
+    const f = await currencyAgent({ code: "JPY" }, [fxReader(1331.27, "wrong.com", 1, 0), fxReader(0.12, "inverse.com", 2, 0)]);
+    expect(f.value).toBeNull();
+  });
+
   it("독립 3소스 동의 + 60s 시간차 → high", async () => {
     const f = await currencyAgent({ code: "JPY" }, [
       fxReader(9.31, "frankfurter.dev", 1, 0),

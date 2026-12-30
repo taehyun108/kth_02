@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { TripQuery } from "@/agents/types";
 import type { Itinerary } from "@/core/types/itinerary";
-import { CATALOG_CHECKED_AT, cityKo, DEFAULT_NIGHTS, DESTINATIONS, findDestination, findPlace, PLACES_CHECKED_AT, type Destination, type Place } from "@/catalog";
+import { CATALOG_CHECKED_AT, cityKo, countryOf, DEFAULT_NIGHTS, DESTINATIONS, findDestination, findPlace, PLACES_CHECKED_AT, type Destination, type Place } from "@/catalog";
 import { FareSearch } from "@/components/FareSearch";
 import type { Fare } from "@/lib/fares";
 import { flightRoute } from "@/lib/flight-links";
@@ -209,6 +209,7 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
     nights,
     party: { adults: form.adults, children: form.children },
     airfare_krw: form.airfare,
+    country_code: cities[0] ? countryOf(cities[0]) : undefined,
   });
   const usesReference = refFare > 0 && form.airfare === refFare;
   const airfareHint = usesReference
@@ -335,7 +336,7 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
               </div>
             </dl>
             <p className="mt-1 text-xs text-muted">
-              숙박·식사·현지 교통은 계획용 가정치입니다.{!form.airfare && ` ${domestic ? "목적지까지 가는 교통비" : "항공료"}는 빠져 있습니다.`} 입장료
+              숙박·식사·현지 교통은 나라 물가로 어림한 값입니다.{!form.airfare && ` ${domestic ? "목적지까지 가는 교통비" : "항공료"}는 빠져 있습니다.`} 입장료
               {cities.length > 1 && "와 도시 간 이동비"}는 일정이 나온 뒤 더합니다.
             </p>
             <button
@@ -390,6 +391,9 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
                 trip.undo.length > 0
                   ? () => show({ ...trip, itinerary: trip.undo[trip.undo.length - 1]! }, trip.undo.slice(0, -1))
                   : undefined
+              }
+              onRates={(apply) =>
+                show({ ...trip, itinerary: apply(trip.itinerary), original: apply(trip.original) }, trip.undo.map(apply))
               }
               onReset={() => show({ ...trip, itinerary: trip.original }, [...trip.undo.slice(-19), trip.itinerary])}
             />

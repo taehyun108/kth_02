@@ -1,6 +1,7 @@
 /**
  * 계획용 가정치(§0 정직성: '사실'이 아니라 '가정'임을 low + 추정 출처로 명시).
  * 실제 예약가가 아니므로 절대 high/medium 으로 올리지 않는다.
+ * 숙박·식사·현지 교통은 한국 물가 기준이며, 여행하는 나라의 물가(price-level.ts)를 곱해 쓴다.
  */
 export const BUDGET_ASSUMPTIONS = {
   lodging_per_night_per_person_krw: 90_000, // 3성급 기준 가정

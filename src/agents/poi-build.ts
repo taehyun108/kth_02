@@ -78,6 +78,7 @@ export interface HotelSeed {
   kind?: "hotel" | "hostel" | "guest_house";
   /** 위키데이터/위키백과 등재(유명 숙소). */
   notable?: boolean;
+  website?: string;
 }
 export interface WikiArticle {
   title: string;
@@ -228,6 +229,8 @@ export function buildHotelFacts(seeds: HotelSeed[], now: number = Date.now()): V
       location: seed.location,
       ...(seed.stars ? { stars: seed.stars } : {}),
       ...(seed.kind ? { kind: seed.kind } : {}),
+      ...(seed.notable ? { notable: true } : {}),
+      ...(seed.website ? { website: seed.website } : {}),
     };
     return verify<Hotel>(
       [{ value: h, source: { ...OSM_SOURCE, retrieved_at: iso }, pass: 1 }],

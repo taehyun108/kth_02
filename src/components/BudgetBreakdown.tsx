@@ -1,9 +1,10 @@
 "use client";
 import type { BudgetEstimate } from "@/core/types/itinerary";
+import type { CurrencyInfo } from "@/core/types/domains";
 import type { VerifiedFact } from "@/core/types/verified-fact";
 import { ConfidenceBadge } from "./ConfidenceBadge";
-import { krw, localAmount, isoToLocalTime } from "@/lib/format";
-import { isRenderable } from "@/core/types/verified-fact";
+import { krw } from "@/lib/format";
+import { approxLocal, kst, rateText, roundWon } from "@/lib/currency";
 
 const CATEGORY_LABEL: Record<string, string> = {
   flight: "항공",
@@ -22,7 +23,7 @@ export function BudgetBreakdown({
   budget: BudgetEstimate;
   onSelect: (f: VerifiedFact<unknown>, title: string) => void;
 }) {
-  const c = budget.currency && isRenderable(budget.currency) ? budget.currency.value : null;
+  const c = budget.currency?.value ?? null;
 
   return (
     <div className="panel p-4">
@@ -69,15 +70,11 @@ export function BudgetBreakdown({
               {budget.lines.map((line, i) => (
                 <tr key={i} className="border-b border-black/5 last:border-0 dark:border-white/5">
                   <td className="py-2">{line.category === "flight" || line.label.startsWith("입장료 예상") ? line.label : (CATEGORY_LABEL[line.category] ?? line.category)}</td>
-                  <td className="py-2 text-right tabular-nums">
-                    {krw(line.amount_krw.value ?? 0)}
-                    {c && line.amount_krw.value ? (
-                      <span className="ml-1 text-xs opacity-50">
-                        ≈ {localAmount((line.amount_krw.value ?? 0) / c.krw_per_unit, c.code)}
-                      </span>
-                    ) : null}
+                  <td className="py-2 text-right tabular-nums whitespace-nowrap">
+                    {/* 항공료는 한국에서 원화로 낸다 */}
+                    <Amount value={line.amount_krw.value ?? 0} fx={line.category === "flight" ? null : c} />
                   </td>
-                  <td className="py-2 pl-2 text-right">
+                  <td className="py-2 pl-2 text-right whitespace-nowrap">
                     <button onClick={() => onSelect(line.amount_krw, line.label)}>
                       {line.amount_krw.confidence === "low" ? (
                         <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
@@ -94,24 +91,24 @@ export function BudgetBreakdown({
             <tfoot>
               <tr className="border-t-2 border-black/20 font-semibold dark:border-white/20">
                 <td className="py-2">합계(추정 포함)</td>
-                <td className="py-2 text-right tabular-nums">{krw(budget.total_krw)}</td>
+                <td className="py-2 text-right tabular-nums whitespace-nowrap"><Amount value={budget.total_krw} fx={c} /></td>
                 <td />
               </tr>
               <tr className="text-xs opacity-70">
                 <td className="py-1">· 검증된 항목만</td>
-                <td className="py-1 text-right tabular-nums">{krw(budget.verified_krw)}</td>
+                <td className="py-1 text-right tabular-nums whitespace-nowrap"><Amount value={budget.verified_krw} fx={c} /></td>
                 <td />
               </tr>
               <tr className="text-xs opacity-70">
                 <td className="py-1">· 1인당</td>
-                <td className="py-1 text-right tabular-nums">{krw(budget.per_person_krw)}</td>
+                <td className="py-1 text-right tabular-nums whitespace-nowrap"><Amount value={budget.per_person_krw} fx={c} /></td>
                 <td />
               </tr>
             </tfoot>
           </table>
-          {budget.currency && (
-            <p className="mt-2 text-xs opacity-50">
-              환율 기준: {isoToLocalTime(budget.currency.verification.checked_at)}
+          {c && (
+            <p className="mt-2 text-xs text-muted">
+              환율 {rateText(c)} ({kst(budget.currency!.verification.checked_at)} 조회)로 계산했습니다.
             </p>
           )}
           <p className="mt-2 rounded bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
@@ -120,5 +117,16 @@ export function BudgetBreakdown({
         </>
       )}
     </div>
+  );
+}
+
+/** 현지 돈을 먼저, 원화를 아래에. */
+function Amount({ value, fx }: { value: number; fx: CurrencyInfo | null }) {
+  if (!fx || value === 0) return <>{krw(value)}</>;
+  return (
+    <>
+      {approxLocal(value, fx)}
+      <span className="block text-xs font-normal text-muted">약 {krw(roundWon(value))}</span>
+    </>
   );
 }

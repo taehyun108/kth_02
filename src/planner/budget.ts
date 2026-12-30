@@ -11,7 +11,9 @@ import { totalTravelers } from "@/agents/types";
 import { verified } from "@/core/factory/make-fact";
 import { isRenderable, hasSourcedValue } from "@/core/types/verified-fact";
 import { knownAdmission } from "@/catalog/admissions";
-import { admissionGuess } from "@/lib/price";
+import { currencyOf } from "@/lib/currency";
+import { admissionGuess, amountIn } from "@/lib/price";
+import { atLevel, averageLevel } from "@/lib/price-level";
 import { BUDGET_ASSUMPTIONS, BUDGET_ASSUMPTIONS_MIN } from "./budget-rules";
 
 export type BudgetTier = "standard" | "budget";
@@ -77,6 +79,11 @@ export interface BudgetInput {
   checkedAt?: string;
   /** 요금 자료가 없는 곳의 입장료를 나라 물가로 어림할 때 쓴다. */
   country_code?: string;
+  /** 여러 나라를 갈 때 나머지 통화의 환율과, pois 와 같은 순서의 나라. */
+  currencies?: VerifiedFact<CurrencyInfo>[];
+  poi_countries?: (string | undefined)[];
+  /** 날마다 머무는 나라. 숙박·식사·현지 교통을 그 나라 물가로 어림한다. */
+  day_countries?: (string | undefined)[];
 }
 
 /**
@@ -86,20 +93,23 @@ export interface BudgetInput {
 export function estimateBudget(input: BudgetInput): BudgetEstimate {
   const checkedAt = input.checkedAt ?? new Date().toISOString();
   const heads = totalTravelers(input.party);
-  const fx = input.currency && isRenderable(input.currency) ? input.currency : null;
+  const fx = input.currency && hasSourcedValue(input.currency) ? input.currency : null;
   const tier: BudgetTier = input.tier ?? "standard";
   const domestic = input.domestic ?? false;
   const lines: BudgetLine[] = [];
 
-  const lodgingPerNight =
-    tier === "budget"
-      ? BUDGET_ASSUMPTIONS_MIN.lodging_per_night_per_person_krw
-      : BUDGET_ASSUMPTIONS.lodging_per_night_per_person_krw;
+  // 한국 기준 가정값에 그 나라 물가를 곱한다. 마지막 날은 묵지 않는다.
+  const stayIn = input.day_countries ?? [input.country_code];
+  const level = averageLevel(stayIn);
+  const lodgingPerNight = atLevel(
+    tier === "budget" ? BUDGET_ASSUMPTIONS_MIN.lodging_per_night_per_person_krw : BUDGET_ASSUMPTIONS.lodging_per_night_per_person_krw,
+    averageLevel(stayIn.length > 1 ? stayIn.slice(0, -1) : stayIn),
+  );
   const foodMult = tier === "budget" ? BUDGET_ASSUMPTIONS_MIN.food_meal_multiplier : 1;
-  const localPerDay =
-    tier === "budget"
-      ? BUDGET_ASSUMPTIONS_MIN.local_transport_per_day_per_person_krw
-      : BUDGET_ASSUMPTIONS.local_transport_per_day_per_person_krw;
+  const localPerDay = atLevel(
+    tier === "budget" ? BUDGET_ASSUMPTIONS_MIN.local_transport_per_day_per_person_krw : BUDGET_ASSUMPTIONS.local_transport_per_day_per_person_krw,
+    level,
+  );
 
   const push = (category: BudgetCategory, label: string, amount_krw: VerifiedFact<number>) =>
     lines.push({ category, label, amount_krw });
@@ -134,34 +144,38 @@ export function estimateBudget(input: BudgetInput): BudgetEstimate {
   push("lodging", `숙박(${input.nights}박${tier === "budget" ? "·최소비용" : ""})`, estimateMoney(lodging, `1인1박 ${Math.round(lodgingPerNight / 1000)}천원 가정`, checkedAt));
 
   // 4) 식사
-  const perMeal = averageMealKrw(input.food) * foodMult;
+  const perMeal = atLevel(averageMealKrw(input.food) * foodMult, level);
   const food = perMeal * BUDGET_ASSUMPTIONS.meals_per_day * input.days * heads;
-  push("food", `식사(${input.days}일×3식${tier === "budget" ? "·가성비" : ""})`, estimateMoney(food, "가격대 평균 기반 추정", checkedAt));
+  push("food", `식사(${input.days}일×3식${tier === "budget" ? "·가성비" : ""})`, estimateMoney(food, "한 끼 가정값×나라 물가", checkedAt));
 
-  // 5) 입장료 — 조회된 POI 요금 합계(국내=원화, 해외=검증 환율)
-  const rate = domestic ? 1 : fx ? fx.value.krw_per_unit : null;
-  if (rate !== null) {
-    const feeLocal = input.pois.reduce((sum, p) => {
-      const known = hasSourcedValue(p) ? knownAdmission(p.value, input.country_code) : null;
-      const fee = known ? (known.upTo ?? known.amount) : hasSourcedValue(p) ? p.value.admission_fee_local : null;
-      return sum + (typeof fee === "number" ? fee : 0);
-    }, 0);
-    if (feeLocal > 0) {
-      const admissionKrw = feeLocal * rate * heads;
-      const fact =
-        fx && !domestic
-          ? verifiedMoney(admissionKrw, fx, checkedAt)
-          : estimateMoney(admissionKrw, "입장료 합계(원화 기준)", checkedAt);
-      push("admission", "입장료(조회된 요금 합계)", fact);
+  // 5) 입장료 — 장소마다 그 나라 돈의 환율로만 바꾼다. 환율이 없으면 세지 않는다.
+  const rates = [fx, ...(input.currencies ?? [])].filter((f): f is NonNullable<typeof fx> => !!f && hasSourcedValue(f));
+  const usedRates = new Set<NonNullable<typeof fx>>();
+  let admission = 0;
+  const guesses: number[] = [];
+  input.pois.forEach((p, i) => {
+    if (!hasSourcedValue(p)) return;
+    const cc = input.poi_countries?.[i] ?? input.country_code;
+    const known = knownAdmission(p.value, cc);
+    const code = (cc ? currencyOf(cc) : domestic ? "KRW" : fx?.value.code) ?? undefined;
+    // 화면에 보이는 금액(어른 기준)과 같은 값을 센다
+    const listed = known || !p.value.details?.price ? null : amountIn(p.value.details.price, code);
+    const fee = known ? (known.upTo ?? known.amount) : listed && listed.code === code ? listed.values.at(-1) : p.value.admission_fee_local;
+    if (typeof fee !== "number") {
+      const guess = /^(무료|free)/i.test(p.value.details?.price ?? "") ? null : admissionGuess(p.value, cc);
+      if (guess) guesses.push(guess);
+      return;
     }
-  }
-
-  // 금액 자료가 없는 유료 시설은 어림값을 따로 적는다
-  const guesses = input.pois.filter(hasSourcedValue).flatMap((p) => {
-    const known = !!knownAdmission(p.value, input.country_code) || typeof p.value.admission_fee_local === "number" || /^(무료|free)/i.test(p.value.details?.price ?? "");
-    const guess = known ? 0 : admissionGuess(p.value, input.country_code);
-    return guess ? [guess] : [];
+    const rate = rates.find((f) => f.value.code === code);
+    if (fee === 0 || (!rate && code !== "KRW")) return;
+    if (rate) usedRates.add(rate);
+    admission += fee * (rate?.value.krw_per_unit ?? 1) * heads;
   });
+  if (admission > 0) {
+    const weakest = [...usedRates].find((f) => f.confidence === "low") ?? [...usedRates][0];
+    push("admission", "입장료(조회된 요금 합계)", weakest ? verifiedMoney(admission, weakest, checkedAt) : estimateMoney(admission, "입장료 합계(원화 기준)", checkedAt));
+  }
+  // 금액 자료가 없는 유료 시설은 어림값을 따로 적는다
   if (guesses.length > 0) {
     const sum = guesses.reduce((a, b) => a + b, 0) * heads;
     push("admission", `입장료 예상(금액 자료 없는 ${guesses.length}곳)`, estimateMoney(sum, "시설 종류와 나라 물가로 어림", checkedAt));
@@ -182,7 +196,7 @@ export function estimateBudget(input: BudgetInput): BudgetEstimate {
 
   const noteBase = domestic
     ? "국내여행(원화 기준). 숙박·식사·교통은 계획용 추정이며 실제 요금은 검색 링크에서 확인하세요."
-    : "숙박·식사·교통·도시간 이동은 계획용 '추정(가정)'입니다. 실제 요금은 검색 링크에서 확인하세요.";
+    : "숙박·식사·교통·도시간 이동은 나라 물가로 어림한 '추정'입니다. 실제 요금은 검색 링크에서 확인하세요.";
   const noteFlight = lines.some((l) => l.category === "flight") ? "" : domestic ? " 목적지까지 가는 교통비는 포함되지 않았습니다." : " 항공료는 포함되지 않았습니다.";
   const noteTier = tier === "budget" ? " 예산에 맞춰 최소비용으로 재구성했습니다." : "";
 

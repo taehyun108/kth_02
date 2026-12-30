@@ -2,13 +2,13 @@
 import type { VerifiedFact } from "@/core/types/verified-fact";
 import { ConfidenceBadge } from "./ConfidenceBadge";
 import {
-  isoToLocalTime,
   googleMapsPlace,
   googleMapsCoord,
   naverBlogSearch,
   naverMapSearch,
   searchName,
 } from "@/lib/format";
+import { kst } from "@/lib/currency";
 
 /** 값이 좌표를 가진 '장소'인지 판별하고 좌표를 뽑는다. */
 function placeLoc(value: unknown): { lat: number; lng: number } | null {
@@ -94,7 +94,7 @@ export function SourcePanel({
                   {s.tier === 1 ? "공식" : s.tier === 2 ? "공개 자료" : "참고"}
                 </span>
               </div>
-              <div className="mt-1 text-xs opacity-60">조회: {isoToLocalTime(s.retrieved_at)}</div>
+              <div className="mt-1 text-xs opacity-60">조회: {kst(s.retrieved_at)}</div>
               {s.excerpt && <p className="mt-1 text-xs italic opacity-80">“{s.excerpt}”</p>}
             </li>
           ))}
