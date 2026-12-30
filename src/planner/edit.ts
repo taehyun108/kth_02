@@ -1,4 +1,4 @@
-import type { Poi, Restaurant } from "@/core/types/domains";
+import type { CurrencyInfo, Poi, Restaurant } from "@/core/types/domains";
 import type { VerifiedFact } from "@/core/types/verified-fact";
 import type { Itinerary, ItineraryDay, ItineraryItem } from "@/core/types/itinerary";
 import { estimateLeg } from "./leg";
@@ -6,7 +6,9 @@ import { stayMinutes } from "./stay";
 import { fitsOpeningHours, isEvening, PLAN, summarize, toHHMM } from "./assemble";
 import { estimateBudget } from "./budget";
 import { flightWindow } from "./flight-window";
+import { currencyOf } from "@/lib/currency";
 import { openWindows } from "@/lib/opening-hours";
+import { cityCountry, ratesOf } from "@/lib/rates";
 
 /**
  * 사용자가 완성된 일정을 고치는 함수들. 모두 새 일정을 돌려주고 원래 일정은 건드리지 않는다.
@@ -187,6 +189,14 @@ export function issuesOf(it: Itinerary, dayIndex: number, index: number): string
   return out;
 }
 
+/** 새로 조회한 환율로 바꾸고 예산을 다시 센다. 그 일정에 쓰지 않는 통화는 버린다. */
+export function withRates(it: Itinerary, fresh: VerifiedFact<CurrencyInfo>[]): Itinerary {
+  const rates = ratesOf({ ...it, currency: null, currencies: [...fresh, ...ratesOf(it)] });
+  const main = currencyOf(it.country_code);
+  const currency = rates.find((f) => f.value!.code === main) ?? rates[0] ?? null;
+  return recount({ ...it, currency, currencies: rates.filter((f) => f !== currency) });
+}
+
 /** 고친 일정에 맞춰 예산과 검증 요약을 다시 센다. */
 function recount(it: Itinerary): Itinerary {
   const items = it.days.flatMap((d) => d.items);
@@ -197,6 +207,9 @@ function recount(it: Itinerary): Itinerary {
     ...it,
     budget: estimateBudget({
       currency: it.currency,
+      ...(it.currencies ? { currencies: it.currencies } : {}),
+      day_countries: it.days.map((d) => cityCountry(it, d.city)),
+      poi_countries: it.days.flatMap((d) => d.items.flatMap((i) => (i.kind === "poi" ? [cityCountry(it, d.city)] : []))),
       pois,
       food,
       transfers: it.transfers,

@@ -108,13 +108,15 @@ export interface CityAlternatives {
 export interface Itinerary {
   query: TripQuery;
   destination_center: { lat: number; lng: number };
-  cities: { name: string; center: { lat: number; lng: number } }[];
+  cities: { name: string; center: { lat: number; lng: number }; country_code?: string }[];
   days: ItineraryDay[];
   /** 도시별 추천 숙소(실존 OSM 호텔). */
   lodging: CityLodging[];
   transfers: CityTransfer[];
   budget: BudgetEstimate;
   currency: VerifiedFact<CurrencyInfo> | null;
+  /** 여러 나라를 갈 때 나머지 통화의 환율. */
+  currencies?: VerifiedFact<CurrencyInfo>[];
   weather: VerifiedFact<WeatherDay>[];
   logistics: VerifiedFact<LogisticsInfo> | null;
   flights: VerifiedFact<FlightOption>[];

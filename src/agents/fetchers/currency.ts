@@ -28,16 +28,16 @@ export const frankfurterReader: SourceReader<CurrencyArgs, CurrencyInfo> = async
   })];
 };
 
-/** exchangerate.host (tier 2). */
-export const exchangerateHostReader: SourceReader<CurrencyArgs, CurrencyInfo> = async ({
-  code,
-}) => {
-  const data = await fetchJson<{ rates: Record<string, number> }>(
-    `https://api.exchangerate.host/latest?base=${code}&symbols=KRW`,
+/** 공개 환율 자료 currency-api (tier 2). 유럽중앙은행 자료에 없는 통화도 들어 있다. */
+export const currencyApiReader: SourceReader<CurrencyArgs, CurrencyInfo> = async ({ code }) => {
+  const c = code.toLowerCase();
+  const data = await fetchJson<Record<string, Record<string, number> | undefined>>(
+    `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/${c}.json`,
+    { timeoutMs: 8_000 },
   );
-  return [obs(code, data.rates.KRW, {
-    name: "exchangerate.host",
-    url: "https://exchangerate.host/",
+  return [obs(code, data[c]?.["krw"], {
+    name: "currency-api",
+    url: "https://github.com/fawazahmed0/exchange-api",
     tier: 2,
   })];
 };
@@ -56,7 +56,7 @@ export const erApiReader: SourceReader<CurrencyArgs, CurrencyInfo> = async ({ co
 
 export const liveCurrencyReaders: SourceReader<CurrencyArgs, CurrencyInfo>[] = [
   frankfurterReader,
-  exchangerateHostReader,
+  currencyApiReader,
   erApiReader,
 ];
 

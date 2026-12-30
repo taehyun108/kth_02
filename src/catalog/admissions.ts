@@ -155,7 +155,7 @@ const FEES: { cc: string; source: CatalogSource; rows: Row[] }[] = [
     source: { name: "japan-travel-kit 요금표", url: "https://www.japan-travel-kit.com/guides/attractions/japan-attraction-ticket-prices" },
     rows: [
       [["시부야 스카이", "Shibuya Sky", "渋谷スカイ"], [2700, 3400], "15시부터 비싸요"],
-      [["도쿄 스카이트리", "Tokyo Skytree", "東京スカイツリー"], 1800, "350층 전망대", true],
+      [["도쿄 스카이트리", "Tokyo Skytree", "東京スカイツリー"], 1800, "350층 전망대. 날짜별 요금이고, 당일 현장 창구에서는 500엔을 더 받아요", true],
       [["도쿄 타워", "Tokyo Tower", "東京タワー"], 1500, "메인 데크"],
       [["도쿄 국립박물관", "Tokyo National Museum", "東京国立博物館"], 1000],
       [["우에노 동물원", "온시 우에노 동물원", "Ueno Zoo", "Ueno Zoological Gardens", "上野動物園", "恩賜上野動物園"], 600],
@@ -166,7 +166,7 @@ const FEES: { cc: string; source: CatalogSource; rows: Row[] }[] = [
       [["스미다 수족관", "Sumida Aquarium"], 2700],
       [["팀랩 플래닛 도쿄", "teamLab Planets TOKYO", "teamLab Planets"], 3800, undefined, true],
       [["팀랩 보더리스", "teamLab Borderless"], 3400, undefined, true],
-      [["도쿄 디즈니랜드", "Tokyo Disneyland", "도쿄 디즈니시", "Tokyo DisneySea"], 8900, "1데이 패스포트", true],
+      [["도쿄 디즈니랜드", "Tokyo Disneyland", "도쿄 디즈니시", "Tokyo DisneySea"], [8900, 12400], "1데이 패스포트, 날짜별 요금"],
       [["유니버설 스튜디오 재팬", "Universal Studios Japan"], [8400, 11900], "1일권, 날짜별 요금"],
       [["가이유칸", "해유관", "Osaka Aquarium Kaiyukan", "Kaiyukan", "海遊館"], [2700, 3200]],
       [["아베노 하루카스", "하루카스 300", "Abeno Harukas", "HARUKAS 300", "あべのハルカス"], 2200, "하루카스 300 전망대. 온라인 예매는 1,980엔"],
@@ -456,6 +456,9 @@ for (const { cc, source, rows } of FEES) {
     for (const n of names) BY_NAME.set(`${cc}:${nameKey(n)}`, fee);
   }
 }
+
+/** 확인해 둔 요금 전체(점검용). */
+export const ALL_ADMISSIONS = [...BY_NAME].map(([key, fee]) => ({ key, cc: key.slice(0, 2), fee }));
 
 /** 확인해 둔 입장료. 이름이 정확히 같고 나라도 같은 곳만 답한다. */
 export function knownAdmission(p: Pick<Poi, "name" | "name_ko" | "name_en" | "wiki_title" | "wiki_title_en">, cc: string | undefined): Admission | null {

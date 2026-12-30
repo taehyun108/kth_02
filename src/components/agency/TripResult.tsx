@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import type { Itinerary } from "@/core/types/itinerary";
 import type { VerifiedFact } from "@/core/types/verified-fact";
@@ -8,7 +8,6 @@ import { BudgetBreakdown } from "@/components/BudgetBreakdown";
 import { ConceptSummary } from "@/components/ConceptSummary";
 import { FlightLinks } from "@/components/FlightLinks";
 import { HotspotLinks } from "@/components/HotspotLinks";
-import { LodgingLinks } from "@/components/LodgingLinks";
 import { SourcePanel, type SourcePanelData } from "@/components/SourcePanel";
 import { Timeline } from "@/components/Timeline";
 import { Transfers } from "@/components/Transfers";
@@ -18,6 +17,11 @@ import { WeatherStrip } from "@/components/WeatherStrip";
 import { krw } from "@/lib/format";
 import { HowToGo } from "./DestinationDetail";
 import { PlaceAccess } from "./PlaceDetail";
+import { LodgingPicks } from "@/components/LodgingPicks";
+import { RateBar } from "@/components/RateBar";
+import { approxLocal, roundWon } from "@/lib/currency";
+import { ratesOf } from "@/lib/rates";
+import { withRates } from "@/planner/edit";
 
 const GoogleMap = dynamic(() => import("@/components/GoogleMap").then((m) => m.GoogleMap), {
   loading: () => <div className="h-[420px] animate-pulse rounded-lg bg-line" />,
@@ -35,13 +39,14 @@ type Tab = (typeof TABS)[number]["v"];
 
 /** 완성된 일정: 요약 + 탭. dest·place 는 목록에서 고른 여행지일 때만 있다. */
 export function TripResult({
-  itinerary: it,
+  itinerary,
   dest,
   place,
   edited,
   onEdit,
   onUndo,
   onReset,
+  onRates,
 }: {
   itinerary: Itinerary;
   dest: Destination | undefined;
@@ -51,11 +56,19 @@ export function TripResult({
   onEdit: (next: Itinerary) => void;
   onUndo: (() => void) | undefined;
   onReset: () => void;
+  /** 새 환율을 화면의 일정과 되돌리기 기록에 모두 적용한다. */
+  onRates: (apply: (t: Itinerary) => Itinerary) => void;
 }) {
+  // 예전에 저장된 일정에 다른 나라 환율이 들어 있으면 그 환율로 셈한 금액을 보이지 않는다
+  const it = useMemo(() => {
+    const code = itinerary.currency?.value?.code;
+    return code && !ratesOf(itinerary).some((f) => f.value!.code === code) ? withRates(itinerary, []) : itinerary;
+  }, [itinerary]);
   const [editing, setEditing] = useState(false);
   const [tab, setTab] = useState<Tab>("timeline");
   const [panel, setPanel] = useState<SourcePanelData | null>(null);
   const select = (fact: VerifiedFact<unknown>, title: string) => setPanel({ title, fact });
+  const fx = it.currency?.value ?? null;
   const heads = it.query.party.adults + it.query.party.children;
   const places = it.days.reduce((n, d) => n + d.items.filter((i) => i.kind !== "food").length, 0);
 
@@ -69,8 +82,9 @@ export function TripResult({
           {it.query.start_date} ~ {it.query.end_date}, {heads}명, 방문지 {places}곳
         </p>
         <p className="mt-2 text-lg">
-          예상 경비 <b className="tabular-nums">{krw(it.budget.total_krw)}</b>
-          <span className="ml-2 text-sm text-muted">1인 {krw(it.budget.per_person_krw)}</span>
+          예상 경비 <b className="tabular-nums">{fx ? approxLocal(it.budget.total_krw, fx) : krw(it.budget.total_krw)}</b>
+          {fx && <b className="tabular-nums"> <span className="whitespace-nowrap">(약 {krw(roundWon(it.budget.total_krw))})</span></b>}
+          <span className="ml-2 text-sm text-muted">1인 {fx ? `약 ${krw(roundWon(it.budget.per_person_krw))}` : krw(it.budget.per_person_krw)}</span>
         </p>
       </div>
 
@@ -81,6 +95,8 @@ export function TripResult({
           ))}
         </ul>
       )}
+
+      <RateBar itinerary={it} onSelect={select} onRates={(fresh) => onRates((t) => withRates(t, fresh))} />
 
       <nav className="-mx-4 flex gap-1 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0">
         {TABS.map((t) => (
@@ -110,6 +126,11 @@ export function TripResult({
             >
               {editing ? "편집 마치기" : "일정 바꾸기"}
             </button>
+            {!editing && it.days.length > 1 && (
+              <button type="button" onClick={() => setTab("lodging")} className="min-h-11 rounded-md border border-brand px-4 font-bold text-brand">
+                추천 숙소 보기
+              </button>
+            )}
             {onUndo && (
               <button type="button" onClick={onUndo} className="min-h-11 rounded-md border border-line px-3 text-sm">
                 한 번 되돌리기
@@ -122,6 +143,7 @@ export function TripResult({
             )}
           </div>
           {editing ? <TripEditor itinerary={it} onChange={onEdit} /> : <Timeline itinerary={it} onSelect={select} />}
+          {!editing && <LodgingPicks itinerary={it} limit={3} onMore={() => setTab("lodging")} />}
           <HotspotLinks itinerary={it} />
           <ConceptSummary itinerary={it} />
         </>
@@ -135,7 +157,7 @@ export function TripResult({
         </>
       )}
       {tab === "budget" && <BudgetBreakdown budget={it.budget} onSelect={select} />}
-      {tab === "lodging" && <LodgingLinks itinerary={it} />}
+      {tab === "lodging" && <LodgingPicks itinerary={it} />}
       {tab === "map" && <GoogleMap itinerary={it} />}
       {tab === "report" && <VerificationReport itinerary={it} onSelect={select} />}
 

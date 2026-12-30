@@ -132,3 +132,23 @@ it("첫 화면의 예상 경비는 일정의 계산과 같다", () => {
   expect(preview.total_krw).toBe(full.total_krw);
   expect(preview.lines.map((l) => [l.category, l.krw])).toEqual(full.lines.map((l) => [l.category, l.amount_krw.value]));
 });
+
+it.each(["VN", "JP", "CH", "KR"])("%s: 첫 화면과 일정이 같은 나라 물가로 계산한다", (country_code) => {
+  const party = { adults: 2, children: 0 };
+  const full = estimateBudget({ currency: null, pois: [], food: [], transfers: [], flights: [], days: 4, nights: 3, party, country_code });
+  expect(previewBudget({ nights: 3, party, country_code }).total_krw).toBe(full.total_krw);
+});
+
+it("숙박비와 식비는 그 나라 물가를 따르고, 여러 나라면 머무는 날로 나눈다", () => {
+  const at = (day_countries: string[]) =>
+    estimateBudget({ currency: null, pois: [], food: [], transfers: [], flights: [], days: day_countries.length, nights: day_countries.length - 1, party: { adults: 1, children: 0 }, day_countries });
+  const of = (b: ReturnType<typeof at>, c: string) => b.lines.find((l) => l.category === c)!.amount_krw.value!;
+  const vn = at(["VN", "VN", "VN"]);
+  const kr = at(["KR", "KR", "KR"]);
+  expect(of(kr, "lodging")).toBe(180_000);
+  expect(of(vn, "lodging")).toBeLessThan(of(kr, "lodging") * 0.55);
+  expect(of(vn, "food")).toBeLessThan(of(kr, "food") * 0.55);
+  // 마지막 날에만 있는 나라에서는 묵지 않는다
+  expect(of(at(["VN", "VN", "KR"]), "lodging")).toBe(of(vn, "lodging"));
+  expect(of(at(["VN", "KR", "KR"]), "food")).toBeGreaterThan(of(vn, "food"));
+});

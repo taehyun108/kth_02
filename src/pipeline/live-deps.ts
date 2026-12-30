@@ -13,11 +13,10 @@ import type { VoyageListing } from "@/agents/wikivoyage-parse";
 import { corroborate } from "@/core/verification/verifier";
 import { haversineMeters } from "@/lib/geo";
 import { collectPois } from "./collect-pois";
-import { liveCurrencyReaders } from "@/agents/fetchers/currency";
+import { liveRate } from "@/agents/live-currency";
 import { liveWeatherReaders } from "@/agents/fetchers/weather";
 import { liveLogisticsReaders } from "@/agents/fetchers/logistics";
 import { matrixWithFallback } from "@/agents/fetchers/routing";
-import { currencyAgent } from "@/agents/currency-agent";
 import { weatherAgent } from "@/agents/weather-agent";
 import { logisticsAgent } from "@/agents/logistics-agent";
 import { routeAgent } from "@/agents/route-agent";
@@ -25,7 +24,7 @@ import { cachedVerify } from "@/db/repo";
 import { mapFact, unverified } from "@/core/factory/make-fact";
 import type { VerifiedFact } from "@/core/types/verified-fact";
 import type { CurrencyInfo as CurrencyInfoType, GeoPoint, Poi, Restaurant } from "@/core/types/domains";
-import { CurrencyInfoSchema, LogisticsInfoSchema } from "@/core/schema/domains.schema";
+import { LogisticsInfoSchema } from "@/core/schema/domains.schema";
 
 /**
  * 실 소스로 구성한 파이프라인 의존성 (§5 폴백 조합, 키 불필요).
@@ -150,13 +149,7 @@ export function liveDeps(): PipelineDeps {
       if (ctx.currency_code === "KRW") {
         return unverified<CurrencyInfoType>("국내여행 — 원화 기준(환전 불필요)");
       }
-      return cachedVerify({
-        key: `currency:${ctx.currency_code}`,
-        domain: "currency",
-        agent: "currency-agent",
-        valueSchema: CurrencyInfoSchema,
-        produce: () => currencyAgent({ code: ctx.currency_code }, liveCurrencyReaders),
-      }) as ReturnType<PipelineDeps["collectCurrency"]>;
+      return liveRate(ctx.currency_code);
     },
 
     collectWeather: (ctx, start, end) =>

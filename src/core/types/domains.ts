@@ -139,6 +139,9 @@ export interface Hotel {
   stars?: number;
   /** 유형: hotel / hostel / guest_house. */
   kind?: "hotel" | "hostel" | "guest_house";
+  /** 위키데이터·위키백과에 올라 있는 숙소. */
+  notable?: boolean;
+  website?: string;
 }
 
 // --- flight-agent → flights.json ---

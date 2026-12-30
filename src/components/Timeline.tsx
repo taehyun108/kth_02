@@ -1,7 +1,6 @@
 "use client";
 import type { Itinerary, ItineraryDay, ItineraryItem } from "@/core/types/itinerary";
 import type { VerifiedFact } from "@/core/types/verified-fact";
-import type { LatLng } from "@/lib/format";
 import { ConfidenceBadge } from "./ConfidenceBadge";
 import { PlaceInfo } from "./PlaceInfo";
 import {
@@ -12,17 +11,17 @@ import {
   naverBlogSearch,
   displayName,
   searchName,
-  bookingSearch,
 } from "@/lib/format";
 import { hasKorean, kindFromName, translateLink } from "@/lib/korean";
-import { dishPrice, rangeLabel } from "@/lib/price";
+import { dishPrice, estimateLabel, type Range } from "@/lib/price";
+import { cityCountry, rateFor } from "@/lib/rates";
 import { categoryLabels, foodReason, slotHint } from "@/lib/recommend";
 import { signatureDishes, type Signature } from "@/lib/dishes";
 import type { CurrencyInfo, Poi, Restaurant } from "@/core/types/domains";
-import { cityKo, countryOf } from "@/catalog";
+import { cityKo } from "@/catalog";
 
 const MODE_KO: Record<string, string> = { walk: "도보", transit: "대중교통", car: "차량" };
-const DAY_COLORS = ["#2563eb", "#db2777", "#059669", "#d97706", "#7c3aed", "#0891b2", "#dc2626"];
+export const DAY_COLORS = ["#2563eb", "#db2777", "#059669", "#d97706", "#7c3aed", "#0891b2", "#dc2626"];
 
 /** 일정 타임라인 (§8-1). 일자별 카드 + 항목별 신뢰도 배지 + 클릭 시 출처. */
 export function Timeline({
@@ -33,10 +32,6 @@ export function Timeline({
   onSelect: (f: VerifiedFact<unknown>, title: string) => void;
 }) {
   const days = itinerary.days;
-  const adults = itinerary.query.party.adults;
-  const fx = itinerary.currency?.value ?? null;
-  const cityCenter = new Map(itinerary.cities.map((c) => [c.name, c.center] as const));
-  const lodgingByCity = new Map(itinerary.lodging.map((l) => [l.city, l.options] as const));
   return (
     <div className="space-y-4">
       {days.map((day, di) => (
@@ -66,97 +61,11 @@ export function Timeline({
                 item={item}
                 prev={day.items[ii - 1]}
                 day={day}
-                fx={fx}
-                countryCode={countryOf(day.city) ?? itinerary.country_code}
+                fx={rateFor(itinerary, day.city)}
+                countryCode={cityCountry(itinerary, day.city)}
                 onSelect={onSelect}
               />
             ))}
-            {(() => {
-              // 동선 마지막: 그날 방문지 중심(동선 중심) 근처 '실존' 호텔(OSM) 추천 + 요금검색
-              const pts = day.items.map((it) => it.place.value?.location).filter((l): l is LatLng => !!l);
-              const center = centroid(pts) ?? cityCenter.get(day.city);
-              const checkin = day.date;
-              const checkout = addDay(day.date);
-              const searchHref = bookingSearch(day.city, checkin, checkout, adults, center);
-              // 그날 동선 중심에 가까운 순으로 실존 호텔 상위 3곳
-              const all = lodgingByCity.get(day.city) ?? [];
-              const picks = center
-                ? [...all]
-                    .filter((h) => h.value)
-                    .sort(
-                      (a, b) =>
-                        distM(a.value!.location, center) - distM(b.value!.location, center),
-                    )
-                    .slice(0, 3)
-                : all.slice(0, 3);
-              return (
-                <li className="px-4 py-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-medium">🏨 숙소 (동선 근처 추천)</span>
-                    <a
-                      href={searchHref}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="shrink-0 rounded-full bg-black/5 px-2 py-0.5 text-[11px] opacity-70 hover:opacity-100 dark:bg-white/10"
-                      title="이 동선 근처·리뷰 좋은 순 숙소 요금 검색"
-                    >
-                      전체 요금비교 ↗
-                    </a>
-                  </div>
-                  {picks.length > 0 ? (
-                    <ul className="mt-2 space-y-1.5">
-                      {picks.map((h, hi) => {
-                        const hv = h.value!;
-                        const nm = displayName(hv) || hv.name;
-                        const sname = searchName(hv) || hv.name;
-                        return (
-                          <li key={hi} className="flex items-center justify-between gap-2 text-sm">
-                            <a
-                              href={googleMapsPlaceAt(sname, hv.location)}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="min-w-0 truncate hover:underline"
-                              title="구글지도에서 위치·리뷰 보기"
-                            >
-                              📍 {nm}
-                              {hv.stars ? ` · ${"★".repeat(hv.stars)}` : ""}
-                              {hv.kind === "hostel" ? " · 호스텔" : hv.kind === "guest_house" ? " · 게스트하우스" : ""}
-                            </a>
-                            <div className="flex shrink-0 items-center gap-2">
-                              <a
-                                href={naverBlogSearch(`${sname} ${day.city} 후기`)}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="text-xs opacity-60 hover:opacity-100"
-                                title="네이버 후기"
-                              >
-                                후기
-                              </a>
-                              <a
-                                href={bookingSearch(`${sname} ${day.city}`, checkin, checkout, adults)}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="text-xs opacity-60 hover:opacity-100"
-                                title="이 숙소 요금 검색"
-                              >
-                                💰요금
-                              </a>
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  ) : (
-                    <div className="mt-1 text-xs opacity-60">
-                      가까운 숙소 정보를 불러오지 못했습니다. 전체 요금비교에서 찾아보세요.
-                    </div>
-                  )}
-                  {picks.length > 0 && (
-                    <div className="mt-1 text-xs text-muted">그날 동선에서 가까운 순서입니다. 요금과 평점은 링크에서 확인하세요.</div>
-                  )}
-                </li>
-              );
-            })()}
           </ol>
 
           {day.warnings.length > 0 && (
@@ -303,7 +212,7 @@ function Stop({
       )}
       {poi?.tip && <p className="mt-1 text-sm">💡 {poi.tip}</p>}
       {food && foodReason(food) && <p className="mt-2 text-sm">{foodReason(food)}</p>}
-      {menu && <DishPhotos menu={menu} city={cityKo(day.city)} countryCode={countryCode} />}
+      {menu && <DishPhotos menu={menu} city={cityKo(day.city)} countryCode={countryCode} fx={fx} />}
 
       <PlaceInfo
         place={v}
@@ -359,7 +268,7 @@ const MENU_TITLE: Record<Signature["basis"], (city: string) => string> = {
 };
 
 /** 대표 메뉴 사진. 식당 사진이 아니라 음식 예시임을 밝힌다. */
-function DishPhotos({ menu, city, countryCode }: { menu: Signature; city: string; countryCode: string | undefined }) {
+function DishPhotos({ menu, city, countryCode, fx }: { menu: Signature; city: string; countryCode: string | undefined; fx: CurrencyInfo | null }) {
   return (
     <div className="mt-3">
       <p className="text-sm font-medium">{MENU_TITLE[menu.basis](city)}</p>
@@ -378,9 +287,7 @@ function DishPhotos({ menu, city, countryCode }: { menu: Signature; city: string
               />
             )}
             {d.name}
-            {dishPrice(d.name, countryCode) && (
-              <span className="block text-xs text-muted tabular-nums">{rangeLabel(dishPrice(d.name, countryCode)!).slice(2)}</span>
-            )}
+            <DishPrice range={dishPrice(d.name, countryCode)} fx={fx} />
           </li>
         ))}
       </ul>
@@ -403,22 +310,13 @@ function DishPhotos({ menu, city, countryCode }: { menu: Signature; city: string
   );
 }
 
-/** 방문지 좌표 평균(동선 중심). 없으면 null. */
-function centroid(pts: LatLng[]): LatLng | null {
-  if (pts.length === 0) return null;
-  const s = pts.reduce((a, p) => ({ lat: a.lat + p.lat, lng: a.lng + p.lng }), { lat: 0, lng: 0 });
-  return { lat: s.lat / pts.length, lng: s.lng / pts.length };
+function DishPrice({ range, fx }: { range: Range | null; fx: CurrencyInfo | null }) {
+  if (!range) return null;
+  const { main, krw } = estimateLabel(range, fx);
+  return (
+    <span className="block text-xs text-muted tabular-nums">
+      {main.slice(2)}
+      {krw && <span className="block">({krw.slice(2)})</span>}
+    </span>
+  );
 }
-
-function addDay(date: string): string {
-  return new Date(Date.parse(date) + 86_400_000).toISOString().slice(0, 10);
-}
-
-/** 근사 거리(제곱미터 비교용, 정렬 전용이라 하버사인 없이 충분). */
-function distM(a: LatLng, b: LatLng): number {
-  const dLat = a.lat - b.lat;
-  const dLng = (a.lng - b.lng) * Math.cos((a.lat * Math.PI) / 180);
-  return dLat * dLat + dLng * dLng;
-}
-
-export { DAY_COLORS };

@@ -2,7 +2,8 @@ import type { CurrencyInfo, Poi, Restaurant } from "@/core/types/domains";
 import { closedDaysKo, hoursLabel, koreanHours } from "@/lib/opening-hours";
 import { hasKorean, translateLink } from "@/lib/korean";
 import { ADMISSIONS_CHECKED_AT, knownAdmission } from "@/catalog/admissions";
-import { admissionGuess, admissionLabel, hasNoTicket, koreanPrice, levelPrice, localRange, rangeLabel, type Range } from "@/lib/price";
+import { currencyOf } from "@/lib/currency";
+import { admissionGuess, admissionLabel, estimateLabel, hasNoTicket, koreanPrice, levelPrice, type Range } from "@/lib/price";
 
 /** 방문 정보: 그날 영업시간, 요금, 공식 사이트, 전화. 값마다 출처를 적고, 없는 값은 확인할 곳으로 잇는다. */
 export function PlaceInfo({
@@ -124,7 +125,7 @@ function Price({
       </>
     );
   }
-  const listed = d.price && d.price !== "유료" ? koreanPrice(d.price, fx) : null;
+  const listed = d.price && d.price !== "유료" ? koreanPrice(d.price, fx, currencyOf(cc) ?? undefined) : null;
   if (listed && (listed.amount || listed.notes.length > 0)) {
     return (
       <>
@@ -151,13 +152,13 @@ function Price({
       </>
     );
   }
-  const local = localRange(range, fx);
+  const est = estimateLabel(range, fx);
   return (
     <>
       <span className="tabular-nums">
         {poi ? "추정 " : "1인 "}
-        {rangeLabel(range)}
-        {local && <span className="text-muted"> ({local})</span>}
+        {est.main}
+        {est.krw && <span className="text-muted"> ({est.krw})</span>}
       </span>
       <span className="block text-xs text-muted">
         {poi ? "실제 요금을 찾지 못해 시설 종류와" : "음식 종류와"} 나라 물가로 어림한 값이에요.{" "}
