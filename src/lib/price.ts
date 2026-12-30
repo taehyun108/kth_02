@@ -1,23 +1,12 @@
 import type { Admission } from "@/catalog/admissions";
 import type { CurrencyInfo, Poi, Restaurant } from "@/core/types/domains";
 import { approxLocal, currencyOf, money, rateOfCountry } from "@/lib/currency";
+import { priceLevel } from "@/lib/price-level";
 import { isMuseum } from "@/planner/stay";
 
 /**
  * 가격 표시. 자료에 적힌 금액은 그대로 원화와 함께 보이고, 자료가 없으면 어림값임을 밝혀 보인다.
- *
- * 나라별 물가 수준: 세계은행 PA.NUS.PPPC.RF(미국=1), 2024년 값. 2026-12-28 Our World in Data 에서 확인.
- * 대만은 이 자료에 없어 넣지 않는다. 괌·사이판은 미국 값을 쓴다.
  */
-const PRICE_LEVEL: Record<string, number> = {
-  KR: 0.594, JP: 0.624, CN: 0.491, HK: 0.719, MO: 0.567, VN: 0.288, TH: 0.297, LA: 0.217, KH: 0.33, MM: 0.227,
-  MY: 0.306, SG: 0.602, ID: 0.299, PH: 0.338, BN: 0.369, IN: 0.241, NP: 0.252, LK: 0.289, BD: 0.269, MN: 0.353,
-  KZ: 0.346, KG: 0.302, UZ: 0.266, TM: 0.323, TR: 0.348, AE: 0.635, QA: 0.608, IL: 0.947, ET: 0.345,
-  ES: 0.608, PT: 0.559, FR: 0.737, IT: 0.649, DE: 0.759, AT: 0.769, CH: 1.078, GB: 0.849, NL: 0.792, DK: 0.878,
-  NO: 0.851, FI: 0.816, CZ: 0.552, HU: 0.48, PL: 0.49, HR: 0.485, GR: 0.558,
-  US: 1, GU: 1, MP: 1, CA: 0.84, MX: 0.542, AU: 0.896, NZ: 0.886,
-};
-
 export type Range = [number, number];
 
 /** 한국에서 이 정도 음식을 먹을 때의 1인 값(원). 계획용 가정이며 나라 물가를 곱해 쓴다. */
@@ -35,12 +24,12 @@ const nice = (n: number) => (n < 10_000 ? Math.round(n / 500) * 500 : Math.round
 
 /** 음식 한 가지의 1인 예상 가격(원). 물가 자료가 없는 나라는 null. */
 export function dishPrice(dish: string | undefined, cc: string | undefined): Range | null {
-  const level = cc ? PRICE_LEVEL[cc] : undefined;
+  const level = priceLevel(cc);
   if (!level) return null;
   const avg = cc === "KR" && dish ? SEOUL_AVG[dish] : undefined;
   if (avg) return [nice(avg), nice(avg)];
   const [lo, hi] = TIER[(dish && DISH_TIER[dish]) || "casual"];
-  const k = level / PRICE_LEVEL["KR"]!;
+  const k = level;
   return [nice(lo * k), nice(hi * k)];
 }
 
@@ -150,9 +139,9 @@ export function hasNoTicket(p: Poi): boolean {
 /** 요금을 찾지 못한 유료 시설의 어림값(원). 어림하기 어려운 곳은 null 이며, 무료라고 짐작하지 않는다. */
 export function admissionGuess(p: Poi, cc: string | undefined): number | null {
   const names = [p.name_ko, p.name_en, p.name, p.kind_ko].filter(Boolean).join(" / ");
-  const level = cc ? PRICE_LEVEL[cc] : undefined;
+  const level = priceLevel(cc);
   if (!level || hasNoTicket(p)) return null;
-  const at = (krw: number) => nice((krw * level) / PRICE_LEVEL["KR"]!);
+  const at = (krw: number) => nice(krw * level);
   if (/테마파크|놀이공원|theme park|amusement/i.test(names) || p.all_day) return at(50_000);
   if (/동물원|수족관|아쿠아리움|\bzoo\b|aquarium/i.test(names)) return at(25_000);
   if (/전망대|스카이트리|observation|observatory deck|sky ?tree/i.test(names)) return at(18_000);
@@ -175,9 +164,9 @@ export function admissionLabel(a: Admission, cc: string, fx: CurrencyInfo | null
 
 /** 여행 안내나 지도에 가격 수준만 적힌 식당. */
 export function levelPrice(r: Restaurant, cc: string | undefined): Range | null {
-  const level = cc ? PRICE_LEVEL[cc] : undefined;
+  const level = priceLevel(cc);
   if (!r.price_level || !level) return null;
   const [lo, hi] = [TIER.snack, TIER.casual, TIER.main, TIER.premium][r.price_level - 1]!;
-  const k = level / PRICE_LEVEL["KR"]!;
+  const k = level;
   return [nice(lo! * k), nice(hi! * k)];
 }

@@ -208,6 +208,7 @@ function recount(it: Itinerary): Itinerary {
     budget: estimateBudget({
       currency: it.currency,
       ...(it.currencies ? { currencies: it.currencies } : {}),
+      day_countries: it.days.map((d) => cityCountry(it, d.city)),
       poi_countries: it.days.flatMap((d) => d.items.flatMap((i) => (i.kind === "poi" ? [cityCountry(it, d.city)] : []))),
       pois,
       food,

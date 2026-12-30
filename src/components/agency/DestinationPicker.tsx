@@ -1,6 +1,6 @@
 "use client";
 import { useState, type ReactNode } from "react";
-import { DESTINATIONS, PLACES, searchCatalog, type Destination, type Place, type Region } from "@/catalog";
+import { countryOf, DESTINATIONS, PLACES, searchCatalog, type Destination, type Place, type Region } from "@/catalog";
 import { minutesLabel } from "@/lib/format";
 import { manwon, previewBudget } from "@/lib/trip";
 import { Poster } from "./Poster";
@@ -22,6 +22,7 @@ function perPerson(d: Destination): number {
     nights: d.recommended_nights,
     party: { adults: 1, children: 0 },
     airfare_krw: d.flight.fare_mid_krw,
+    country_code: countryOf(d.cities[0]!),
   }).total_krw;
 }
 

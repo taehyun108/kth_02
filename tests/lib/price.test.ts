@@ -36,7 +36,8 @@ describe("어림값", () => {
   it("나라 물가를 반영하고, 자료가 없는 나라는 비운다", () => {
     expect(dishPrice("쌀국수", "VN")![1]).toBeLessThan(dishPrice("쌀국수", "KR")![0]);
     expect(dishPrice("냉면", "KR")).toEqual([13_000, 13_000]);
-    expect(dishPrice("우육면", "TW")).toBeNull();
+    expect(dishPrice("우육면", "ZZ")).toBeNull();
+    expect(dishPrice("우육면", "TW")![1]).toBeLessThan(dishPrice("쌀국수", "KR")![1]);
     expect(rangeLabel([8_000, 14_000])).toBe("약 8,000~14,000원");
     expect(estimateLabel([8_500, 17_000], eur)).toEqual({ main: "약 5~10유로", krw: "약 8,500~17,000원" });
   });

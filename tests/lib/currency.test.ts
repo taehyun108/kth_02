@@ -52,7 +52,7 @@ describe("모든 여행지의 통화", () => {
 
   it("모든 나라의 어림값도 그 나라 돈으로 적힌다", () => {
     const zoo: Poi = { name: "City Zoo", location: { lat: 0, lng: 0 } };
-    for (const cc of countries.filter((c) => c !== "KR" && c !== "TW" && c !== "ET")) {
+    for (const cc of countries.filter((c) => c !== "KR")) {
       const code = currencyOf(cc)!;
       const guess = admissionGuess(zoo, cc)!;
       const { main, krw } = estimateLabel([guess, guess], rate(code));

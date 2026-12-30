@@ -148,6 +148,7 @@ export async function runPipeline(query: TripQuery, deps: PipelineDeps): Promise
   const baseBudgetInput = {
     currency,
     currencies,
+    day_countries: days.map((d) => ccOf.get(d.city) ?? firstCtx.country_code),
     poi_countries: days.flatMap((d) => d.items.flatMap((i) => (i.kind === "poi" ? [ccOf.get(d.city)] : []))),
     // 입장료·식비는 실제로 일정에 들어간 곳만 센다.
     pois: placedPois,
