@@ -99,3 +99,30 @@ test("헬스체크는 200 을 반환한다", async ({ request }) => {
   const body = await res.json();
   expect(body.ok).toBe(true);
 });
+
+test("오래 열어 둔 화면은 새 버전을 불러온 뒤 하던 일을 이어 간다", async ({ page }) => {
+  await page.route("**/api/version", (r) => r.fulfill({ json: { version: "next" } }));
+  let asked = 0;
+  await page.route("**/api/plan", (r) => {
+    asked++;
+    return r.fulfill({ status: 504, json: { error: "시험용 응답", timeout: true } });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: /^다낭/ }).click();
+  await page.getByRole("button", { name: "영응사 빼기" }).click();
+  await page.evaluate(() => Object.assign(window, { stale: true }));
+  await page.getByRole("button", { name: "일정 만들기" }).click();
+
+  await expect(page.getByText("시험용 응답")).toBeVisible();
+  expect(await page.evaluate(() => "stale" in window)).toBe(false);
+  expect(asked).toBe(1);
+  await expect(page.getByRole("button", { name: "영응사 담기" })).toBeVisible();
+});
+
+test("버전을 보내지 않는 예전 화면에는 새로고침을 안내한다", async ({ request }) => {
+  const res = await request.post("/api/plan", {
+    data: { origin: "ICN", destinations: ["Warsaw"], start_date: "2027-01-29", end_date: "2027-01-30", party: { adults: 1, children: 0 }, style: ["food"], transport: ["transit"] },
+  });
+  expect(res.status()).toBe(409);
+  expect(await res.json()).toMatchObject({ timeout: true, error: expect.stringContaining("새로고침") });
+});

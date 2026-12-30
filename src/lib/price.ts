@@ -63,6 +63,8 @@ const NUM = String.raw`\d+(?:,\d{3})*(?:[.,]\d{1,2}(?!\d))?`;
 /** "1,200" 과 유럽식 "2,50" 을 모두 읽는다. */
 const numberIn = (t: string) => Number(new RegExp(NUM).exec(t)?.[0].replace(/,(?=\d{3})/g, "").replace(",", "."));
 const MONEY = String.raw`(?:US\$|[€¥$£₩฿])\s?${NUM}|${NUM}\s?(?:[€₩฿]|(?:EUR|JPY|KRW|USD|GBP|THB|CNY|TWD|VND|SGD|HKD|MYR|IDR|PHP|CHF|AUD|CAD|NZD|CZK|HUF|PLN|DKK|NOK|TRY)\b)`;
+/** 현지에서 쓰는 화폐 표기. */
+const LOCAL_UNIT: Record<string, string> = { zł: "PLN", zl: "PLN", kč: "CZK", ft: "HUF" };
 const SYMBOL: Record<string, string[]> = { "€": ["EUR"], "¥": ["JPY", "CNY"], "£": ["GBP"], "₩": ["KRW"], "฿": ["THB"], "US$": ["USD"], $: ["USD", "SGD", "HKD", "TWD", "AUD", "CAD", "NZD", "MXN"] };
 
 function toKrw(text: string, fx: CurrencyInfo | null | undefined): number | null {
@@ -76,7 +78,10 @@ function toKrw(text: string, fx: CurrencyInfo | null | undefined): number | null
 
 /** 영어 요금 안내 → 대표 금액(어른 기준)과 뜻이 확실한 조건들. */
 export function koreanPrice(raw: string, fx?: CurrencyInfo | null): { amount: string; krw: string; notes: string[]; partial: boolean } {
-  const text = raw.replace(/[–—]/g, "-").replace(/\s+/g, " ");
+  const text = raw
+    .replace(/[–—]/g, "-")
+    .replace(/\s+/g, " ")
+    .replace(/(\d)\s?(zł|zl|Kč|Ft)(?![\p{L}])/giu, (_, n: string, u: string) => `${n} ${LOCAL_UNIT[u.toLowerCase()]}`);
   const english = /[a-z]{4,}/i.test(text.replace(new RegExp(MONEY, "g"), ""));
   const adult = new RegExp(String.raw`(?:adults?|general|regular)\b[^€¥$£₩฿\d]{0,20}(${MONEY})(?:\s?-\s?(${MONEY}))?`, "i").exec(text);
   const first = adult ?? new RegExp(`(${MONEY})(?:\\s?-\\s?(${MONEY}))?`).exec(text);
@@ -106,7 +111,7 @@ export function koreanPrice(raw: string, fx?: CurrencyInfo | null): { amount: st
 
 /** 거리·시장·해변·매장처럼 표를 받는 곳이 아닌 장소. 공원·다리·유적은 유료인 곳이 있어 넣지 않는다. */
 const NO_TICKET =
-  /(?:시장|야시장|거리|대로|골목|광장|해변|해수욕장|해안|해안도로|백화점|쇼핑몰|쇼핑센터|마켓 오사카|로드|츠펑제)$|\b(?:market|street|road|avenue|boulevard|square|beach|shopping (?:mall|centre|center)|department store)$|^(?:차이나타운|place de |barri |el portal de |la boqueria|닌텐도 |포켓몬 센터|원 후쿠오카 빌딩|maremagnum)/i;
+  /(?:시장|야시장|거리|대로|골목|광장|해변|해수욕장|해안|해안도로|백화점|쇼핑몰|쇼핑센터|마켓 오사카|로드|츠펑제)$|\b(?:market|street|road|avenue|boulevard|square|beach|shopping (?:mall|centre|center)|department store)$|^(?:차이나타운|place de |barri |el portal de |la boqueria|닌텐도 |포켓몬 센터|원 후쿠오카 빌딩|maremagnum)|기둥$|\b(?:column|bench)$/i;
 
 /** 입장료라는 것이 없는 장소인지. 이름이나 종류로 분명할 때만 답한다. */
 export function hasNoTicket(p: Poi): boolean {
@@ -128,7 +133,7 @@ export function admissionGuess(p: Poi, cc: string | undefined): number | null {
 }
 
 const UNIT: Record<string, string> = {
-  KR: "원", JP: "엔", TW: "대만달러", VN: "동", TH: "밧", SG: "싱가포르달러", GB: "파운드", ES: "유로", FR: "유로", IT: "유로", NL: "유로", GR: "유로",
+  PL: "즈워티", KR: "원", JP: "엔", TW: "대만달러", VN: "동", TH: "밧", SG: "싱가포르달러", GB: "파운드", ES: "유로", FR: "유로", IT: "유로", NL: "유로", GR: "유로",
 };
 
 /** 확인한 입장료를 "18유로부터 (약 30,600원)" 꼴로. */

@@ -7,6 +7,8 @@ import { discoverPois, osmByWikidata, tagRichness, wikiNearbyWide } from "@/agen
 import { fetchKoreanExtracts, wikiDescriptions, type KoreanPage, type WikiDesc } from "@/agents/fetchers/wiki-desc";
 import { wikiPlacesByFame } from "@/agents/fetchers/wiki-fame";
 import { voyageListings } from "@/agents/fetchers/wikivoyage";
+import { closedOn } from "@/catalog/admissions";
+import { isGenericIntro } from "@/agents/poi-select";
 import { buildPoiFacts } from "@/agents/poi-build";
 import type { VoyageListing } from "@/agents/wikivoyage-parse";
 import { dayCount } from "@/agents/schema";
@@ -67,14 +69,14 @@ export async function collectPois(
       if (o) attachOsm(s, o);
       const d = enText.get(s.title_en ?? s.name_en ?? "");
       const ko = s.title_ko ? koText.get(s.title_ko) : undefined;
-      const description = ko?.extract || d?.extract;
+      const description = ko?.extract || (isGenericIntro(d?.extract) ? undefined : d?.extract);
       const image = ko?.image ?? d?.image;
       if (image) s.image = image;
       if (description) s.description = description;
       if (d?.title_ko) Object.assign(s, { title_ko: d.title_ko, name_ko: s.name_ko ?? d.title_ko });
       return s;
     })
-    .filter(stillOpen)
+    .filter((s) => stillOpen(s) && !closedOn(s, ctx.country_code, q.start_date))
     .slice(0, limit);
   return buildPoiFacts(final, { date: q.start_date, currency: ctx.currency_code });
 }

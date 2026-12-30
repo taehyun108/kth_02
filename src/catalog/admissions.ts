@@ -18,9 +18,11 @@ export interface Admission {
   note?: string;
   /** 표를 살 수 없는 곳(내부 비공개, 투어 중단)은 금액 대신 이 상태를 보여준다. 이때 amount 는 0. */
   status?: string;
+  /** 이날까지 닫는 곳. 그 전에 떠나는 일정에는 추천하지 않는다. */
+  until?: string;
   source: CatalogSource;
 }
-type Row = [names: string[], amount: number | [number, number] | { status: string }, note?: string | undefined, from?: true];
+type Row = [names: string[], amount: number | [number, number] | { status: string; until?: string }, note?: string | undefined, from?: true];
 
 const FEES: { cc: string; source: CatalogSource; rows: Row[] }[] = [
   // ── 한국 ──
@@ -341,6 +343,32 @@ const FEES: { cc: string; source: CatalogSource; rows: Row[] }[] = [
     source: { name: "irbarcelona", url: "https://irbarcelona.org/barcelona-monuments/torres-venecianes/" },
     rows: [[["베네치아 탑", "베네치아 타워", "Venetian Towers", "Torres Venecianes"], { status: "밖에서 보는 곳" }, "안에는 특별 행사 때만 들어갈 수 있어요"]],
   },
+  // ── 폴란드 ──
+  { cc: "PL", source: { name: "바르샤바 박물관 안내", url: "https://muzea.waw.pl/en/museums/literature-museum/" }, rows: [[["아담 미츠키에비치 문학관", "Adam Mickiewicz Museum of Literature", "Muzeum Literatury"], 20, "일요일은 무료"]] },
+  { cc: "PL", source: { name: "바르샤바 박물관 안내", url: "https://muzea.waw.pl/en/museums/barbican/" }, rows: [[["바르샤바 바르바칸", "The Barbican", "Warsaw Barbican", "Barbakan"], 0, "성문과 성벽 길은 늘 무료. 안쪽 전시(12즈워티)는 여름에만 열어요"]] },
+  { cc: "PL", source: { name: "바르샤바 박물관 안내", url: "https://muzea.waw.pl/en/museums/polin/" }, rows: [[["폴린 폴란드 유대인 역사 박물관", "POLIN Museum of the History of Polish Jews", "Muzeum Historii Żydów Polskich Polin"], 45, "목요일은 무료"]] },
+  { cc: "PL", source: { name: "바르샤바 박물관 안내", url: "https://muzea.waw.pl/en/museums/warsaw-uprising-museum/" }, rows: [[["바르샤바 봉기 박물관", "Warsaw Rising Museum", "Warsaw Uprising Museum", "Muzeum Powstania Warszawskiego"], 35, "목요일은 무료(현장에서 표를 받아요)"]] },
+  { cc: "PL", source: { name: "바르샤바 박물관 안내", url: "https://muzea.waw.pl/en/museums/national-museum/" }, rows: [[["바르샤바 국립미술관", "National Museum in Warsaw", "National Museum, Warsaw", "Muzeum Narodowe w Warszawie"], 30, "화요일은 상설전 무료"]] },
+  { cc: "PL", source: { name: "바르샤바 박물관 안내", url: "https://muzea.waw.pl/en/museums/zacheta-national-gallery/" }, rows: [[["Zachęta", "Zachęta National Gallery of Art"], 30, "목요일은 무료"]] },
+  { cc: "PL", source: { name: "바르샤바 박물관 안내", url: "https://muzea.waw.pl/en/museums/csw-zamek-ujazdowski/" }, rows: [[["Centrum Sztuki Współczesnej", "Centre for Contemporary Art", "Ujazdów Castle", "Ujazdowski Castle", "우야즈두프성"], 30, "목요일은 무료"]] },
+  { cc: "PL", source: { name: "바르샤바 박물관 안내", url: "https://muzea.waw.pl/en/museums/modern-art-museum/" }, rows: [[["바르샤바 현대미술관", "Museum of Modern Art, Warsaw", "Museum of Modern Art in Warsaw", "Muzeum Sztuki Nowoczesnej w Warszawie"], 40, "18시 이후에는 25즈워티"]] },
+  { cc: "PL", source: { name: "바르샤바 박물관 안내", url: "https://muzea.waw.pl/en/museums/polish-army-museum/" }, rows: [[["폴란드 육군 박물관", "Polish Army Museum", "Muzeum Wojska Polskiego"], 40, "목요일은 무료"]] },
+  { cc: "PL", source: { name: "바르샤바 박물관 안내", url: "https://muzea.waw.pl/en/museums/poster-museum/" }, rows: [[["Poster Museum", "Muzeum Plakatu"], 22, "수요일은 무료"]] },
+  { cc: "PL", source: { name: "바르샤바 박물관 안내", url: "https://muzea.waw.pl/en/museums/krolikarnia-sculpture-museum/" }, rows: [[["Museum of Sculpture", "Muzeum Rzeźby", "Królikarnia"], 15, "조각 공원은 무료"]] },
+  { cc: "PL", source: { name: "바르샤바 박물관 안내", url: "https://muzea.waw.pl/en/museums/royal-castle/" }, rows: [[["바르샤바 왕궁", "The Royal Castle", "Royal Castle, Warsaw", "Zamek Królewski"], 60, "왕의 길 관람 요금. 수요일은 일부 구역만 무료"]] },
+  { cc: "PL", source: { name: "바르샤바 박물관 안내", url: "https://muzea.waw.pl/en/museums/royal-lazienki/" }, rows: [[["와지엔키 공원", "Łazienki Park", "Royal Baths Park", "Łazienki Królewskie"], 0, "공원은 무료. 물 위의 궁전은 60즈워티"]] },
+  { cc: "PL", source: { name: "바르샤바 박물관 안내", url: "https://muzea.waw.pl/en/museums/royal-lazienki/" }, rows: [[["와지엔키 궁전", "Łazienki Palace", "Palace on the Isle", "Pałac na Wyspie"], 60, "금요일은 1층만 무료"]] },
+  { cc: "PL", source: { name: "바르샤바 박물관 안내", url: "https://muzea.waw.pl/en/museums/wilanow-palace/" }, rows: [[["빌라누프 궁전", "빌라노프 궁전", "Wilanów Palace", "Pałac w Wilanowie"], [60, 70], "성수기 70즈워티. 목요일은 무료(당일 표 한정)"]] },
+  { cc: "PL", source: { name: "바르샤바 박물관 안내", url: "https://muzea.waw.pl/en/museums/copernicus-science-centre/" }, rows: [[["코페르니쿠스 과학관", "코페르니쿠스 과학 센터", "Copernicus Science Centre", "Centrum Nauki Kopernik"], 48, "주말과 방학에는 더 비싸요", true]] },
+  { cc: "PL", source: { name: "바르샤바 박물관 안내", url: "https://muzea.waw.pl/en/museums/marie-curie-museum/" }, rows: [[["마리 퀴리 박물관", "마리아 스크워도프스카퀴리 박물관", "Maria Skłodowska-Curie Museum"], 20, "화요일은 무료"]] },
+  { cc: "PL", source: { name: "바르샤바 박물관 안내", url: "https://muzea.waw.pl/en/museums/museum-of-warsaw/" }, rows: [[["바르샤바 박물관", "Museum of Warsaw", "Muzeum Warszawy"], 25, "목요일은 무료"]] },
+  { cc: "PL", source: { name: "바르샤바 박물관 안내", url: "https://muzea.waw.pl/en/museums/chopin-museum/" }, rows: [[["프레데리크 쇼팽 박물관", "Fryderyk Chopin Museum", "Muzeum Fryderyka Chopina"], { status: "공사로 휴관", until: "2027-06-30" }, "2027년 6월까지 닫을 예정이에요"]] },
+  { cc: "PL", source: { name: "문화과학궁전 공식", url: "https://pkin.pl/en/viewing-terrace/" }, rows: [[["문화과학궁전", "Palace of Culture and Science", "Pałac Kultury i Nauki"], 30, "30층 전망대 요금"]] },
+  { cc: "PL", source: { name: "바르샤바 동물원 공식", url: "https://zoo.waw.pl/dostepnosc/cennik-wejsc-do-zoo" }, rows: [[["바르샤바 동물원", "Warsaw Zoo", "Warszawski Ogród Zoologiczny"], [35, 45], "10~3월 35즈워티, 4~9월 45즈워티"]] },
+  { cc: "PL", source: { name: "Nomads Travel Guide", url: "https://www.nomads-travel-guide.com/places/st-johns-archcathedral/" }, rows: [[["St. John's Archcathedral, Warsaw", "St. John's Archcathedral", "Archikatedra pw. Świętego Jana Chrzciciela"], 0, "지하 묘소는 5즈워티"]] },
+  { cc: "PL", source: { name: "Nomads Travel Guide", url: "https://www.nomads-travel-guide.com/places/st-annes-church-warsaw/" }, rows: [[["St. Anne's Church, Warsaw", "St. Anne's Church"], 0, "종탑 전망대는 15즈워티"]] },
+  { cc: "PL", source: { name: "Nomado 여행 안내", url: "https://www.nomadotravel.app/en/attractions/nozyk-synagogue" }, rows: [[["Nożyk Synagogue", "Synagoga Nożyków"], 20, "대략의 요금이에요. 현금으로 내요"]] },
+  { cc: "PL", source: { name: "Yopki 여행 안내", url: "https://yopki.com/explore/us/mz/warsaw/multimedia-fountain-park" }, rows: [[["Multimedia Fountain Park"], 0, "분수 쇼는 5~9월에만 해요"]] },
   // ── 프랑스 ──
   {
     cc: "FR",
@@ -423,8 +451,8 @@ const BY_NAME = new Map<string, Admission>();
 for (const { cc, source, rows } of FEES) {
   for (const [names, price, note, from] of rows) {
     const [amount, upTo] = Array.isArray(price) ? price : [typeof price === "number" ? price : 0];
-    const status = typeof price === "object" && "status" in price ? price.status : undefined;
-    const fee: Admission = { amount, source, ...(status ? { status } : {}), ...(upTo ? { upTo } : {}), ...(note ? { note } : {}), ...(from ? { from } : {}) };
+    const closed = typeof price === "object" && "status" in price ? price : undefined;
+    const fee: Admission = { amount, source, ...closed, ...(upTo ? { upTo } : {}), ...(note ? { note } : {}), ...(from ? { from } : {}) };
     for (const n of names) BY_NAME.set(`${cc}:${nameKey(n)}`, fee);
   }
 }
@@ -437,4 +465,10 @@ export function knownAdmission(p: Pick<Poi, "name" | "name_ko" | "name_en" | "wi
     if (hit) return hit;
   }
   return null;
+}
+
+/** 그날 닫혀 있는 것으로 확인된 곳인지. */
+export function closedOn(p: Parameters<typeof knownAdmission>[0], cc: string | undefined, date: string): boolean {
+  const until = knownAdmission(p, cc)?.until;
+  return !!until && date <= until;
 }

@@ -6,8 +6,7 @@ import {
   inferCategoriesFromTitle,
   isDefunctDescription,
   inferAllDay,
-  isVisitorAttraction,
-} from "@/agents/poi-select";
+  isVisitorAttraction, isGenericIntro } from "@/agents/poi-select";
 import { candidateScore, pickCandidates } from "@/agents/candidates";
 import type { PoiSeed, WikiArticle } from "@/agents/poi-build";
 
@@ -237,4 +236,11 @@ describe("Wikipedia 기반 POI (클라우드 안정 소스)", () => {
     };
     expect(score(famous)).toBeGreaterThan(score(obscure));
   });
+});
+
+it("장소가 아니라 낱말을 풀이한 글을 가려낸다", () => {
+  expect(isGenericIntro("Barbican is a type of fortified building.")).toBe(true);
+  expect(isGenericIntro("Barbican may refer to:")).toBe(true);
+  expect(isGenericIntro("The Nożyk Synagogue is the only surviving prewar synagogue in Warsaw.")).toBe(false);
+  expect(isGenericIntro(undefined)).toBe(false);
 });
