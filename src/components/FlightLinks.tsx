@@ -9,8 +9,7 @@ import {
 } from "@/lib/format";
 
 /**
- * 항공편 — 무료 키 없이 실시간 시각/가격을 조회할 수 있는 검색 링크.
- * (무료로 검증 가능한 항공 스케줄 공개 API 가 없어 값을 지어내지 않고 링크로 제공, §0)
+ * 항공편 — 실시간 시각/가격을 직접 조회하는 검색 링크. 앱 안의 최저가 검색은 FareSearch 가 맡는다.
  * 항공사별(대한항공/아시아나/Air Japan 등) 검색도 제공 — 해당 항공사가 그 노선을
  * 운항하지 않으면 결과가 비므로 정직한 검색 링크다.
  */
@@ -24,8 +23,7 @@ export function FlightLinks({ itinerary }: { itinerary: Itinerary }) {
     <div className="panel p-4">
       <h3 className="font-semibold">항공편</h3>
       <p className="mt-1 text-xs opacity-60">
-        실시간 시각·가격은 아래에서 확인하세요(무료). 검증 가능한 무료 항공 API 가 없어
-        시각을 임의로 넣지 않습니다. 예약한 편의 현지 시각을 여행 조건에 입력하면 첫날과 마지막 날
+        다른 항공편은 아래에서 직접 찾아볼 수 있습니다. 예약한 편의 현지 시각을 여행 조건에 입력하면 첫날과 마지막 날
         일정에 반영됩니다.
       </p>
       <div className="mt-3 space-y-2 text-sm">

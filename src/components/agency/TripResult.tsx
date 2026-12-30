@@ -6,6 +6,7 @@ import type { VerifiedFact } from "@/core/types/verified-fact";
 import { cityKo, type Destination, type Place } from "@/catalog";
 import { BudgetBreakdown } from "@/components/BudgetBreakdown";
 import { ConceptSummary } from "@/components/ConceptSummary";
+import { FareSearch } from "@/components/FareSearch";
 import { FlightLinks } from "@/components/FlightLinks";
 import { HotspotLinks } from "@/components/HotspotLinks";
 import { LodgingLinks } from "@/components/LodgingLinks";
@@ -15,6 +16,7 @@ import { Transfers } from "@/components/Transfers";
 import { TripEditor } from "@/components/TripEditor";
 import { VerificationReport } from "@/components/VerificationReport";
 import { WeatherStrip } from "@/components/WeatherStrip";
+import { flightRoute } from "@/lib/flight-links";
 import { krw } from "@/lib/format";
 import { HowToGo } from "./DestinationDetail";
 import { PlaceAccess } from "./PlaceDetail";
@@ -59,6 +61,16 @@ export function TripResult({
   const heads = it.query.party.adults + it.query.party.children;
   const places = it.days.reduce((n, d) => n + d.items.filter((i) => i.kind !== "food").length, 0);
 
+  const route = flightRoute({
+    dest,
+    place,
+    cities: it.query.destinations,
+    country: it.query.country,
+    origin: it.query.origin,
+    depart: it.query.start_date,
+    back: it.query.end_date,
+  });
+
   return (
     <div className="space-y-4">
       <div>
@@ -73,6 +85,13 @@ export function TripResult({
           <span className="ml-2 text-sm text-muted">1인 {krw(it.budget.per_person_krw)}</span>
         </p>
       </div>
+
+      {route && (
+        <section className="panel p-4">
+          <h3 className="mb-2 font-bold">최저가 항공권</h3>
+          <FareSearch key={Object.values(route).join()} trip={route} auto />
+        </section>
+      )}
 
       {it.notes.length > 0 && (
         <ul className="panel space-y-1 p-4 text-sm text-muted">
