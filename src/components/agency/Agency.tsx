@@ -4,6 +4,9 @@ import dynamic from "next/dynamic";
 import type { TripQuery } from "@/agents/types";
 import type { Itinerary } from "@/core/types/itinerary";
 import { CATALOG_CHECKED_AT, cityKo, countryOf, DEFAULT_NIGHTS, DESTINATIONS, findDestination, findPlace, PLACES_CHECKED_AT, type Destination, type Place } from "@/catalog";
+import { FareSearch } from "@/components/FareSearch";
+import type { Fare } from "@/lib/fares";
+import { flightRoute } from "@/lib/flight-links";
 import { krw } from "@/lib/format";
 import { loadTrip, saveTrip, type SavedTrip } from "@/lib/saved-trip";
 import { addDays, manwon, previewBudget } from "@/lib/trip";
@@ -69,6 +72,8 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
     departure_time: "",
     concept: "",
   });
+  // 항공권 검색에서 고른 편. 날짜·출발지·여행지가 바뀌면 더는 맞지 않으므로 함께 지운다.
+  const [applied, setApplied] = useState<Pick<TripFormState, "airfare" | "arrival_time" | "departure_time"> | null>(null);
   const detailRef = useRef<HTMLDivElement>(null);
   const resultRef = useRef<HTMLElement>(null);
 
@@ -146,8 +151,22 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
     if (plan.status !== "idle") resultRef.current?.scrollIntoView({ block: "start" });
   }, [plan.status]);
 
+  /** 고른 편에서 온 값만 비운다. 그 뒤에 직접 고친 값은 그대로 둔다. */
+  const withoutApplied = (f: TripFormState): TripFormState => {
+    if (!applied) return f;
+    return {
+      ...f,
+      airfare: f.airfare === applied.airfare ? (SEOUL_AIRPORTS.includes(f.origin.trim().toUpperCase()) ? refFare : 0) : f.airfare,
+      arrival_time: f.arrival_time === applied.arrival_time ? "" : f.arrival_time,
+      departure_time: f.departure_time === applied.departure_time ? "" : f.departure_time,
+    };
+  };
+
   const patch = (p: Partial<TripFormState>) => {
-    setForm((f) => {
+    const stale = p.start !== undefined || p.nights !== undefined || p.origin !== undefined;
+    if (stale) setApplied(null);
+    setForm((prev) => {
+      const f = stale ? withoutApplied(prev) : prev;
       const next = { ...f, ...p };
       // 참고가를 그대로 두고 출발지만 바꾸면 그 공항의 요금이 아니므로 비운다.
       if (p.origin !== undefined && refFare > 0 && f.airfare === refFare && !SEOUL_AIRPORTS.includes(p.origin.trim().toUpperCase())) {
@@ -162,7 +181,9 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
     const p = d ? undefined : findPlace(id);
     setDestId(id);
     setSpots(d ? d.spots.map((s) => s.id) : []);
-    setForm((f) => {
+    setApplied(null);
+    setForm((prev) => {
+      const f = withoutApplied(prev);
       const fromSeoul = SEOUL_AIRPORTS.includes(f.origin.trim().toUpperCase());
       return {
         ...f,
@@ -175,6 +196,15 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
   };
 
   const nights = Math.max(form.nights, minNights);
+  const back = addDays(form.start, nights);
+  const route = flightRoute({ dest, place, cities, country: custom.country, origin: form.origin, depart: form.start, back });
+  const applyFare = (fare: Fare) => {
+    // 다음 날 도착하는 편은 여행 날짜 자체를 옮겨야 하므로 시각을 채우지 않는다
+    const at = (when: string, day: string) => (when.startsWith(day) ? when.slice(11, 16) : "");
+    const next = { airfare: fare.price_krw, arrival_time: at(fare.out.arrive, form.start), departure_time: at(fare.back.depart, back) };
+    setApplied(next);
+    setForm((f) => ({ ...f, ...next }));
+  };
   const preview = previewBudget({
     nights,
     party: { adults: form.adults, children: form.children },
@@ -184,9 +214,11 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
   const usesReference = refFare > 0 && form.airfare === refFare;
   const airfareHint = usesReference
     ? `${dest ? `${CATALOG_CHECKED_AT}에 조회한 직항 요금의 중간값` : `${PLACES_CHECKED_AT}에 조회한 직항의 평소 요금`}입니다. 확인한 요금이 있으면 바꿔 주세요.`
-    : form.airfare
-      ? "입력한 요금으로 계산합니다."
-      : "비워 두면 합계에 항공료나 교통비가 빠집니다.";
+    : applied && form.airfare === applied.airfare
+      ? `고른 항공편의 요금입니다. ${applied.arrival_time ? "도착·출발 시각도 일정에 반영합니다." : "현지에 다음 날 도착하는 편이라 도착 시각은 반영하지 않습니다."}`
+      : form.airfare
+        ? "입력한 요금으로 계산합니다."
+        : "비워 두면 합계에 항공료나 교통비가 빠집니다.";
 
   const submit = () => {
     if (pending || cities.length === 0) return;
@@ -198,7 +230,7 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
         ...(country ? { country } : {}),
         destinations: cities,
         start_date: form.start,
-        end_date: addDays(form.start, nights),
+        end_date: back,
         ...(form.arrival_time ? { arrival_time: form.arrival_time } : {}),
         ...(form.departure_time ? { departure_time: form.departure_time } : {}),
         party: { adults: form.adults, children: form.children },
@@ -283,7 +315,14 @@ export function Agency({ defaultStart }: { defaultStart: string }) {
               {title}
               {dest && `, 담은 곳 ${spots.length}곳`}
             </p>
-            <TripForm form={{ ...form, nights }} onChange={patch} minNights={minNights} airfareHint={airfareHint} domestic={domestic} />
+            <TripForm
+              form={{ ...form, nights }}
+              onChange={patch}
+              minNights={minNights}
+              airfareHint={airfareHint}
+              domestic={domestic}
+              fares={route && <FareSearch key={Object.values(route).join()} trip={route} onApply={applyFare} />}
+            />
             <dl className="mt-4 space-y-1.5 border-t border-line pt-4 text-sm">
               {preview.lines.map((l) => (
                 <div key={l.category} className="flex justify-between">

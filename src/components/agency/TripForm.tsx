@@ -37,12 +37,15 @@ export function TripForm({
   onChange,
   minNights,
   airfareHint,
+  fares,
   domestic,
 }: {
   form: TripFormState;
   onChange: (patch: Partial<TripFormState>) => void;
   minNights: number;
   airfareHint: string;
+  /** 항공권 검색. 비행기로 가는 구간을 모르면 없다. */
+  fares?: ReactNode;
   domestic: boolean;
 }) {
   const toggleStyle = (v: TravelStyle) => {
@@ -86,6 +89,7 @@ export function TripForm({
       <Field label={domestic ? "1인 왕복 교통비 (원)" : "1인 왕복 항공료 (원)"} hint={airfareHint}>
         <MoneyInput value={form.airfare} onChange={(airfare) => onChange({ airfare })} placeholder="확인한 요금을 적어 주세요" />
       </Field>
+      {fares}
 
       <details className="border-t border-line pt-3">
         <summary className="cursor-pointer py-1 text-sm font-semibold text-brand">출발지·이동수단·총예산·비행 시각</summary>

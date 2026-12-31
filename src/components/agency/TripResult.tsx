@@ -3,9 +3,10 @@ import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import type { Itinerary } from "@/core/types/itinerary";
 import type { VerifiedFact } from "@/core/types/verified-fact";
-import { cityKo, type Destination, type Place } from "@/catalog";
+import { CATALOG_CHECKED_AT, cityKo, PLACES_CHECKED_AT, type Destination, type Place } from "@/catalog";
 import { BudgetBreakdown } from "@/components/BudgetBreakdown";
 import { ConceptSummary } from "@/components/ConceptSummary";
+import { FareSearch } from "@/components/FareSearch";
 import { FlightLinks } from "@/components/FlightLinks";
 import { HotspotLinks } from "@/components/HotspotLinks";
 import { SourcePanel, type SourcePanelData } from "@/components/SourcePanel";
@@ -14,6 +15,7 @@ import { Transfers } from "@/components/Transfers";
 import { TripEditor } from "@/components/TripEditor";
 import { VerificationReport } from "@/components/VerificationReport";
 import { WeatherStrip } from "@/components/WeatherStrip";
+import { flightRoute } from "@/lib/flight-links";
 import { krw } from "@/lib/format";
 import { HowToGo } from "./DestinationDetail";
 import { PlaceAccess } from "./PlaceDetail";
@@ -72,6 +74,25 @@ export function TripResult({
   const heads = it.query.party.adults + it.query.party.children;
   const places = it.days.reduce((n, d) => n + d.items.filter((i) => i.kind !== "food").length, 0);
 
+  const route = flightRoute({
+    dest,
+    place,
+    cities: it.query.destinations,
+    country: it.query.country,
+    origin: it.query.origin,
+    depart: it.query.start_date,
+    back: it.query.end_date,
+  });
+
+  const usual =
+    route?.from !== "SEL"
+      ? undefined
+      : dest
+        ? { krw: dest.flight.fare_mid_krw, checked_at: CATALOG_CHECKED_AT }
+        : place?.air?.fare_krw
+          ? { krw: place.air.fare_krw, checked_at: PLACES_CHECKED_AT }
+          : undefined;
+
   return (
     <div className="space-y-4">
       <div>
@@ -87,6 +108,13 @@ export function TripResult({
           <span className="ml-2 text-sm text-muted">1인 {fx ? `약 ${krw(roundWon(it.budget.per_person_krw))}` : krw(it.budget.per_person_krw)}</span>
         </p>
       </div>
+
+      {route && (
+        <section className="panel p-4">
+          <h3 className="mb-2 font-bold">최저가 항공권</h3>
+          <FareSearch key={Object.values(route).join()} trip={route} usual={usual} auto />
+        </section>
+      )}
 
       {it.notes.length > 0 && (
         <ul className="panel space-y-1 p-4 text-sm text-muted">

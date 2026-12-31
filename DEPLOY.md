@@ -111,7 +111,8 @@ pnpm start
 
 - `.env.example`을 통째로 Vercel에 붙여 넣지 마세요. 그 안의 `DATABASE_URL=./tripverify.dev.sqlite`는
   로컬용입니다. Vercel에서는 비워 두어야 앱이 쓰기 가능한 `/tmp`를 사용합니다.
-- 현재 코드가 실제로 읽는 선택 키는 항공편 조회용 `AMADEUS_CLIENT_ID`와 `AMADEUS_CLIENT_SECRET`뿐입니다.
+- 앱 안에서 최저가 항공권을 보려면 `SERPAPI_KEY`를 넣고 다시 배포하세요. serpapi.com 무료 요금제에서 받는 키입니다.
+- 현재 코드가 실제로 읽는 선택 키는 `SERPAPI_KEY`와 항공편 조회용 `AMADEUS_CLIENT_ID`, `AMADEUS_CLIENT_SECRET`뿐입니다.
   `.env.example`에 있는 다른 API 키는 넣어도 동작이 달라지지 않습니다.
 - 키는 저장소에 커밋하지 말고 Vercel의 환경변수 설정에만 넣으세요.
 
