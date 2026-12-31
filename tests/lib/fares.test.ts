@@ -5,64 +5,35 @@ import { flightRoute, flightSearchLinks, originCode } from "@/lib/flight-links";
 import { GET } from "@/app/api/fares/route";
 import { __resetRateLimit } from "@/lib/rate-limit";
 
-const seg = (from: string, dep: string, to: string, arr: string, no: string) => ({
-  departure_airport: { id: from, time: dep },
-  arrival_airport: { id: to, time: arr },
-  airline: "항공사",
-  flight_number: no,
-});
-const direct = (price: number, no = "ZG 46") => ({
+const seg = (from: string, to: string, no: string) => ({ from, to, carrier: no.slice(0, 2), carrierName: "Some Air", flightNumber: no });
+const back = { departureTime: "2027-02-19T11:20:00", arrivalTime: "2027-02-19T14:15:00", durationSeconds: 10_500, segments: [seg("NRT", "ICN", "ZE606")] };
+const direct = (price: number) => ({
   price,
-  journeys: [
-    { flights: [seg("ICN", "2027-02-01 13:05", "NRT", "2027-02-01 15:30", no)], total_duration: 145 },
-    { flights: [seg("NRT", "2027-02-05 10:00", "ICN", "2027-02-05 12:40", "ZG 41")], total_duration: 160 },
-  ],
+  bookingUrl: "https://kiwi.com/u/abc",
+  outbound: { departureTime: "2027-02-16T07:15:00", arrivalTime: "2027-02-16T10:10:00", durationSeconds: 10_500, segments: [seg("ICN", "NRT", "ZE605")] },
+  inbound: back,
 });
 const viaPus = (price: number) => ({
-  price,
-  journeys: [
-    {
-      flights: [seg("ICN", "2027-02-01 08:00", "PUS", "2027-02-01 09:00", "KE 1"), seg("PUS", "2027-02-01 11:00", "NRT", "2027-02-01 13:00", "KE 2")],
-      layovers: [{ id: "PUS" }],
-      total_duration: 300,
-    },
-    direct(0).journeys[1]!,
-  ],
+  ...direct(price),
+  outbound: { ...direct(price).outbound, segments: [seg("ICN", "PUS", "XX1"), seg("PUS", "NRT", "XX2")] },
 });
-const intl = { domestic: false, nonstop: true };
 
 describe("parseFares", () => {
   it("직항만 싼 순서로 세 개까지 고른다", () => {
-    const fares = parseFares({ flights: [direct(300_000), viaPus(100_000), direct(200_000), direct(400_000), direct(500_000)] }, intl);
+    const fares = parseFares({ itineraries: [direct(300_000), viaPus(100_000), direct(200_000.4), direct(400_000), direct(500_000)] }, true);
     expect(fares.map((f) => f.price_krw)).toEqual([200_000, 300_000, 400_000]);
-    expect(fares[0]!.out).toMatchObject({ from: "ICN", to: "NRT", via: [], minutes: 145, flight_no: "ZG 46" });
+    expect(fares[0]!.out).toEqual({ from: "ICN", to: "NRT", depart: "2027-02-16 07:15", arrive: "2027-02-16 10:10", airline: "이스타항공", flight_no: "ZE605", minutes: 175, via: [] });
   });
 
   it("경유를 허용하면 갈아타는 공항을 함께 준다", () => {
-    const [f] = parseFares({ flights: [direct(300_000), viaPus(100_000)] }, { domestic: false, nonstop: false });
-    expect(f).toMatchObject({ price_krw: 100_000, out: { via: ["PUS"], arrive: "2027-02-01 13:00" } });
+    expect(parseFares({ itineraries: [direct(300_000), viaPus(100_000)] }, false)[0]).toMatchObject({ price_krw: 100_000, out: { via: ["PUS"], airline: "Some Air" } });
   });
 
-  it("편명이 하나여도 중간 기착이 있으면 직항으로 치지 않는다", () => {
-    const o = direct(100_000);
-    Object.assign(o.journeys[0]!.flights[0]!, { hidden_stops: [{ id: "TPE" }] });
-    expect(parseFares({ flights: [o] }, intl)).toEqual([]);
-  });
-
-  it("가격이나 오는 편이 없는 항목은 버린다", () => {
-    const { price: _price, ...noPrice } = direct(1);
-    expect(parseFares({ flights: [noPrice, { ...direct(5), journeys: direct(5).journeys.slice(0, 1) }] }, intl)).toEqual([]);
-    expect(parseFares({}, intl)).toEqual([]);
-  });
-
-  it("국내선은 편도 요금을 더하고, 도착하기 전에 뜨는 편과는 묶지 않는다", () => {
-    const one = (price: number, from: string, dep: string, to: string, arr: string) => ({ price, journeys: [{ flights: [seg(from, dep, to, arr, "7C 1")] }] });
-    const raw: RawFares = {
-      flights: [one(50_000, "GMP", "2027-02-01 15:00", "CJU", "2027-02-01 16:10"), one(70_000, "GMP", "2027-02-01 07:00", "CJU", "2027-02-01 08:10")],
-      return_flights: [one(40_000, "CJU", "2027-02-01 12:00", "GMP", "2027-02-01 13:10")],
-    };
-    const fares = parseFares(raw, { domestic: true, nonstop: true });
-    expect(fares.map((f) => f.price_krw)).toEqual([110_000]);
+  it("가격이나 오는 편이 없거나 예약 주소가 다른 사이트면 버린다", () => {
+    const { price: _p, ...noPrice } = direct(1);
+    const { inbound: _i, ...noBack } = direct(5);
+    expect(parseFares({ itineraries: [noPrice, noBack, { ...direct(5), bookingUrl: "https://kiwi.com.evil.test/u/1" }] }, true)).toEqual([]);
+    expect(parseFares({}, true)).toEqual([]);
   });
 });
 
@@ -95,49 +66,38 @@ describe("flightRoute", () => {
 });
 
 describe("GET /api/fares", () => {
-  const url = "http://x/api/fares?from=SEL&to=NRT&depart=2027-02-01&back=2027-02-05&domestic=0&stops=nonstop";
-  const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-  beforeEach(() => {
-    __resetRateLimit();
-    vi.stubEnv("SERPAPI_KEY", "secret-key");
-  });
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.unstubAllGlobals();
-  });
-
-  it("키가 없으면 501", async () => {
-    vi.stubEnv("SERPAPI_KEY", "");
-    expect((await GET(new Request(url))).status).toBe(501);
-  });
+  const url = "http://x/api/fares?from=SEL&to=NRT&depart=2027-02-16&back=2027-02-19&stops=nonstop";
+  const reply = (itineraries: unknown[], extra = {}) =>
+    new Response(`event: message\ndata: ${JSON.stringify({ result: { content: [{ text: JSON.stringify({ currency: "KRW", itineraries, error: null, ...extra }) }] } })}\n\n`);
+  const args = (call: unknown[]) => JSON.parse((call[1] as RequestInit).body as string).params.arguments;
+  beforeEach(() => __resetRateLimit());
+  afterEach(() => vi.unstubAllGlobals());
 
   it("직항이 있으면 한 번만 조회한다", async () => {
-    const f = vi.fn(async () => reply({ search_metadata: { status: "Success" }, flights: [direct(200_000)] }));
+    const f = vi.fn(async (..._: unknown[]) => reply([direct(200_000)]));
     vi.stubGlobal("fetch", f);
     const res = await GET(new Request(url));
-    expect(await res.json()).toMatchObject({ nonstop: true, fares: [{ price_krw: 200_000 }] });
+    expect(await res.json()).toMatchObject({ nonstop: true, fares: [{ price_krw: 200_000, booking_url: "https://kiwi.com/u/abc" }] });
     expect(f).toHaveBeenCalledTimes(1);
+    expect(args(f.mock.calls[0]!)).toMatchObject({ flyFrom: "Seoul", flyTo: "NRT", departureDate: "16/02/2027", returnDate: "19/02/2027", currency: "KRW", max_sector_stopovers: 0 });
   });
 
   it("직항이 없으면 경유편으로 넓힌다", async () => {
-    const f = vi
-      .fn()
-      .mockImplementationOnce(async () => reply({ search_metadata: { status: "Success" }, error: "no results" }))
-      .mockImplementationOnce(async () => reply({ search_metadata: { status: "Success" }, flights: [viaPus(100_000)] }));
+    const f = vi.fn(async (..._: unknown[]) => reply(f.mock.calls.length === 1 ? [] : [viaPus(100_000)]));
     vi.stubGlobal("fetch", f);
     expect(await (await GET(new Request(url))).json()).toMatchObject({ nonstop: false, fares: [{ price_krw: 100_000 }] });
-    expect(f.mock.calls.map((c) => new URL(c[0] as string).searchParams.get("stops"))).toEqual(["1", "0"]);
+    expect(args(f.mock.calls[1]!)).not.toHaveProperty("max_sector_stopovers");
   });
 
-  it("조회에 실패하면 502 이고 키를 내보내지 않는다", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => reply({ error: "Invalid API key" }, 401)));
-    const res = await GET(new Request(url));
-    expect(res.status).toBe(502);
-    expect(await res.text()).not.toContain("secret-key");
+  it("조회에 실패하거나 원화가 아니면 502", async () => {
+    for (const make of [() => new Response("busy", { status: 503 }), () => reply([direct(300)], { currency: "EUR" }), () => reply([], { error: "bad" })]) {
+      vi.stubGlobal("fetch", vi.fn(async () => make()));
+      expect((await GET(new Request(url))).status).toBe(502);
+    }
   });
 
   it("날짜가 뒤바뀌거나 공항 코드가 아니면 422", async () => {
-    expect((await GET(new Request(url.replace("back=2027-02-05", "back=2027-01-05")))).status).toBe(422);
+    expect((await GET(new Request(url.replace("back=2027-02-19", "back=2027-01-05")))).status).toBe(422);
     expect((await GET(new Request(url.replace("to=NRT", "to=NRT%26x")))).status).toBe(422);
   });
 });

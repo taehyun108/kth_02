@@ -8,7 +8,7 @@ import { ProxyAgent, Agent, setGlobalDispatcher } from "undici";
  * TLS 신뢰는 NODE_EXTRA_CA_CERTS(프록시 CA 번들)로 이미 구성되어 있다.
  */
 let configured = false;
-function ensureDispatcher(): void {
+export function ensureDispatcher(): void {
   if (configured) return;
   const proxy = process.env.HTTPS_PROXY ?? process.env.https_proxy;
   if (proxy) {
