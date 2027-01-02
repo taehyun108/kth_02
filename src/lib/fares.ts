@@ -15,6 +15,8 @@ export interface FareLeg {
 export interface Fare {
   /** 성인 1명 왕복 총액(원). */
   price_krw: number;
+  /** 이 표를 살 수 있는 페이지. */
+  booking_url: string;
   out: FareLeg;
   back: FareLeg;
 }
@@ -28,75 +30,78 @@ export interface FareResult {
 
 const MAX_FARES = 3;
 
-interface RawAirport {
-  id?: string;
-  time?: string;
+/** 한국을 오가는 항공사의 한글 이름. 없는 항공사는 받은 이름 그대로 쓴다. */
+const AIRLINE_KO: Record<string, string> = {
+  KE: "대한항공",
+  OZ: "아시아나항공",
+  "7C": "제주항공",
+  LJ: "진에어",
+  TW: "티웨이항공",
+  BX: "에어부산",
+  RS: "에어서울",
+  ZE: "이스타항공",
+  YP: "에어프레미아",
+  RF: "에어로케이",
+  JL: "일본항공",
+  NH: "전일본공수",
+  MM: "피치항공",
+  VJ: "비엣젯항공",
+  VN: "베트남항공",
+  TG: "타이항공",
+  CI: "중화항공",
+  BR: "에바항공",
+  CX: "캐세이퍼시픽",
+  SQ: "싱가포르항공",
+  PR: "필리핀항공",
+  CA: "중국국제항공",
+  MU: "중국동방항공",
+  CZ: "중국남방항공",
+  LO: "LOT 폴란드항공",
+  AF: "에어프랑스",
+  LH: "루프트한자",
+  TK: "터키항공",
+  EK: "에미레이트항공",
+};
+
+interface RawLeg {
+  departureTime?: string;
+  arrivalTime?: string;
+  durationSeconds?: number;
+  segments?: { from?: string; to?: string; carrier?: string; carrierName?: string; flightNumber?: string }[];
 }
-interface RawJourney {
-  flights?: {
-    departure_airport?: RawAirport;
-    arrival_airport?: RawAirport;
-    airline?: string;
-    flight_number?: string;
-    hidden_stops?: { id?: string }[];
-  }[];
-  layovers?: { id?: string }[];
-  total_duration?: number;
-}
-interface RawOffer {
-  journeys?: RawJourney[];
-  price?: number;
-}
-/** SerpApi naver_flights 응답 중 쓰는 부분. 국내선만 return_flights 가 따로 온다. */
+/** Kiwi.com 항공권 검색 응답 중 쓰는 부분. */
 export interface RawFares {
-  flights?: RawOffer[];
-  return_flights?: RawOffer[];
+  itineraries?: { price?: number; bookingUrl?: string; outbound?: RawLeg; inbound?: RawLeg }[];
 }
 
-function leg(j: RawJourney | undefined): FareLeg | null {
-  const segs = j?.flights ?? [];
-  const a = segs[0];
-  const b = segs[segs.length - 1];
-  if (!a?.departure_airport?.id || !a.departure_airport.time || !b?.arrival_airport?.id || !b.arrival_airport.time) return null;
-  const between = segs.slice(0, -1).map((s, i) => j?.layovers?.[i]?.id ?? s.arrival_airport?.id ?? "?");
+function leg(l: RawLeg | undefined): FareLeg | null {
+  const segs = l?.segments ?? [];
+  const from = segs[0]?.from;
+  const to = segs[segs.length - 1]?.to;
+  if (!from || !to || !l?.departureTime || !l.arrivalTime) return null;
+  const time = (iso: string) => iso.slice(0, 16).replace("T", " ");
   return {
-    from: a.departure_airport.id,
-    to: b.arrival_airport.id,
-    depart: a.departure_airport.time,
-    arrive: b.arrival_airport.time,
-    airline: [...new Set(segs.map((s) => s.airline).filter(Boolean))].join(" · "),
-    flight_no: segs.map((s) => s.flight_number).filter(Boolean).join(", "),
-    minutes: j?.total_duration ?? 0,
-    // 편명이 하나여도 중간에 내렸다 가는 편은 직항이 아니다
-    via: [...between, ...segs.flatMap((s) => (s.hidden_stops ?? []).map((h) => h.id ?? "?"))],
+    from,
+    to,
+    depart: time(l.departureTime),
+    arrive: time(l.arrivalTime),
+    airline: [...new Set(segs.map((s) => AIRLINE_KO[s.carrier ?? ""] ?? s.carrierName).filter(Boolean))].join(" · "),
+    flight_no: segs.map((s) => s.flightNumber).filter(Boolean).join(", "),
+    minutes: Math.round((l.durationSeconds ?? 0) / 60),
+    via: segs.slice(0, -1).map((s) => s.to ?? "?"),
   };
 }
 
-const priced = (o: RawOffer): o is RawOffer & { price: number } => typeof o.price === "number" && o.price > 0;
-
-/** 응답 → 싼 순서의 왕복 요금. 시각이나 가격이 빠진 항목은 버린다. */
-export function parseFares(raw: RawFares, opts: { domestic: boolean; nonstop: boolean }): Fare[] {
-  let all: Fare[];
-  if (opts.domestic) {
-    // 국내선은 편도끼리 묶는다. 당일치기면 도착한 뒤에 뜨는 편만 짝이 된다.
-    const oneWay = (list: RawOffer[] = []) =>
-      list.filter(priced).flatMap((o) => {
-        const l = leg(o.journeys?.[0]);
-        return l ? [{ price: o.price, leg: l }] : [];
-      });
-    const backs = oneWay(raw.return_flights);
-    all = oneWay(raw.flights).flatMap((o) =>
-      backs.filter((b) => b.leg.depart > o.leg.arrive).map((b) => ({ price_krw: o.price + b.price, out: o.leg, back: b.leg })),
-    );
-  } else {
-    all = (raw.flights ?? []).filter(priced).flatMap((o) => {
-      const out = leg(o.journeys?.[0]);
-      const back = leg(o.journeys?.[1]);
-      return out && back ? [{ price_krw: o.price, out, back }] : [];
-    });
-  }
-  return all
-    .filter((f) => !opts.nonstop || (f.out.via.length === 0 && f.back.via.length === 0))
+/** 응답 → 싼 순서의 왕복 요금. 시각, 가격, 예약 주소가 빠진 항목은 버린다. */
+export function parseFares(raw: RawFares, nonstop: boolean): Fare[] {
+  return (raw.itineraries ?? [])
+    .flatMap((i) => {
+      const out = leg(i.outbound);
+      const back = leg(i.inbound);
+      if (!out || !back || !i.price || i.price <= 0 || !/^https:\/\/(www\.)?kiwi\.com\//.test(i.bookingUrl ?? "")) return [];
+      return [{ price_krw: Math.round(i.price), booking_url: i.bookingUrl!, out, back }];
+    })
+    .filter((f) => !nonstop || (f.out.via.length === 0 && f.back.via.length === 0))
     .sort((a, b) => a.price_krw - b.price_krw)
     .slice(0, MAX_FARES);
 }

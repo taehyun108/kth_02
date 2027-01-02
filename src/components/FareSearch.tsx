@@ -5,13 +5,12 @@ import { krw, minutesLabel } from "@/lib/format";
 import type { Fare, FareLeg, FareResult } from "@/lib/fares";
 import { flightSearchLinks, type RoundTrip } from "@/lib/flight-links";
 
-type State = { status: "idle" | "pending" | "off" | "error" } | { status: "done"; result: FareResult };
+type State = { status: "idle" | "pending" | "error" } | { status: "done"; result: FareResult };
 
-async function load(t: RoundTrip, stops: "nonstop" | "any"): Promise<State> {
-  const q = new URLSearchParams({ from: t.from, to: t.to, depart: t.depart, back: t.back, domestic: t.domestic ? "1" : "0", stops });
+async function load(t: Omit<RoundTrip, "domestic">, stops: "nonstop" | "any"): Promise<State> {
+  const q = new URLSearchParams({ from: t.from, to: t.to, depart: t.depart, back: t.back, stops });
   try {
     const res = await fetch(`/api/fares?${q}`);
-    if (res.status === 501) return { status: "off" };
     return res.ok ? { status: "done", result: (await res.json()) as FareResult } : { status: "error" };
   } catch {
     return { status: "error" };
@@ -40,9 +39,9 @@ export function FareSearch({
   const find = useCallback(
     async (stops: "nonstop" | "any", set: (s: State) => void) => {
       set({ status: "pending" });
-      set(await load({ from, to, depart, back, domestic }, stops));
+      set(await load({ from, to, depart, back }, stops));
     },
-    [from, to, depart, back, domestic],
+    [from, to, depart, back],
   );
   useEffect(() => {
     if (auto) void find("nonstop", setMain);
@@ -57,17 +56,16 @@ export function FareSearch({
         </button>
       )}
       <div aria-live="polite" className="space-y-2">
-        {main.status === "pending" && <p className="text-muted">직항 최저가를 찾고 있습니다. 30초쯤 걸릴 수 있습니다.</p>}
-        {(main.status === "off" || main.status === "error") && usual && (
+        {main.status === "pending" && <p className="text-muted">직항 최저가를 찾고 있습니다.</p>}
+        {main.status === "error" && usual && (
           <p>
             평소 직항 왕복 1인 <b className="tabular-nums">{krw(usual.krw)}</b> 안팎{" "}
             <span className="text-xs text-muted">(인천 출발, {usual.checked_at} 조회)</span>
           </p>
         )}
-        {main.status === "off" && <p className="text-muted">이 날짜의 실시간 요금은 아래 검색에서 볼 수 있습니다. 날짜와 직항 조건을 채워 두었습니다.</p>}
         {main.status === "error" && (
           <p className="text-muted">
-            지금은 요금을 불러오지 못했습니다.{" "}
+            지금은 요금을 불러오지 못했습니다. 아래 검색에는 날짜와 직항 조건을 채워 두었습니다.{" "}
             <button type="button" onClick={() => void find("nonstop", setMain)} className="text-brand underline underline-offset-4">
               다시 찾기
             </button>
@@ -91,13 +89,14 @@ export function FareSearch({
                   </button>
                 )}
                 {any.status === "pending" && <p className="text-muted">경유편을 찾고 있습니다.</p>}
-                {(any.status === "error" || any.status === "off") && <p className="text-muted">경유편 요금을 불러오지 못했습니다.</p>}
+                {any.status === "error" && <p className="text-muted">경유편 요금을 불러오지 못했습니다.</p>}
                 {any.status === "done" && <Cheaper fares={any.result.fares} than={result.fares[0]!.price_krw} onApply={onApply} />}
               </>
             )}
             <p className="text-xs text-muted">
-              네이버 항공권의 성인 1명 왕복 요금이며 {new Date(result.checked_at).toLocaleString("ko-KR", { dateStyle: "short", timeStyle: "short" })}에 조회했습니다. 시각은 모두
-              현지 시각입니다. 결제할 때 요금이 달라질 수 있습니다.
+              <a href="https://www.kiwi.com/ko/" target="_blank" rel="noreferrer" className="underline underline-offset-2">Kiwi.com</a>에서 파는 성인 1명 왕복 요금이며 {new Date(result.checked_at).toLocaleString("ko-KR", { dateStyle: "short", timeStyle: "short" })}에 조회했습니다. 시각은 모두
+              현지 시각입니다. 결제할 때 요금이 달라질 수 있으니 아래 검색과도 비교해 보세요.
+              {(!result.nonstop || any.status === "done") && " 경유편은 표를 따로 끊어 잇는 경우가 있어, 갈아탈 때 짐을 찾고 다시 수속할 수 있습니다."}
             </p>
           </>
         )}
@@ -140,6 +139,9 @@ function FareList({ fares, onApply }: { fares: Fare[]; onApply: ((f: Fare) => vo
           </div>
           <Leg label="가는 편" leg={f.out} />
           <Leg label="오는 편" leg={f.back} />
+          <a href={f.booking_url} target="_blank" rel="noreferrer" className="inline-block py-1 text-brand underline underline-offset-4">
+            예약 페이지 보기
+          </a>
         </li>
       ))}
     </ul>

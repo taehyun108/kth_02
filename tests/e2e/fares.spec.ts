@@ -12,7 +12,7 @@ test("직항 최저가를 찾아 예산에 넣고, 날짜를 바꾸면 비운다
       json: {
         nonstop: !any,
         checked_at: "2026-12-30T02:00:00Z",
-        fares: [{ price_krw: any ? 790_000 : 1_043_200, out: leg("ICN", "WAW", `${d} 10:40`, `${d} 15:45`, via), back: leg("WAW", "ICN", `${b} 14:30`, `${b} 23:50`, via) }],
+        fares: [{ price_krw: any ? 790_000 : 1_043_200, booking_url: "https://kiwi.com/u/abc", out: leg("ICN", "WAW", `${d} 10:40`, `${d} 15:45`, via), back: leg("WAW", "ICN", `${b} 14:30`, `${b} 23:50`, via) }],
       },
     });
   });
@@ -36,15 +36,15 @@ test("직항 최저가를 찾아 예산에 넣고, 날짜를 바꾸면 비운다
   await expect(page.getByRole("button", { name: "이 날짜 최저가 항공권 찾기" })).toBeVisible();
 });
 
-test("가격 조회가 연결되지 않으면 직행 검색 링크를 보여준다", async ({ page }) => {
-  await page.route("**/api/fares?**", (r) => r.fulfill({ status: 501, json: { error: "not configured" } }));
+test("요금을 불러오지 못하면 직행 검색 링크를 보여준다", async ({ page }) => {
+  await page.route("**/api/fares?**", (r) => r.fulfill({ status: 502, json: { error: "unavailable" } }));
   await page.goto("/");
   await page.getByRole("button", { name: "이 날짜 최저가 항공권 찾기" }).click();
   await expect(page.getByRole("link", { name: /네이버항공권/ })).toHaveAttribute("href", /isDirect=true/);
 });
 
-test("완성된 일정 위에 평소 직항 요금과 검색 링크가 나온다", async ({ page }) => {
-  await page.route("**/api/fares?**", (r) => r.fulfill({ status: 501, json: { error: "not configured" } }));
+test("요금을 불러오지 못해도 완성된 일정 위에 평소 직항 요금과 검색 링크가 나온다", async ({ page }) => {
+  await page.route("**/api/fares?**", (r) => r.fulfill({ status: 502, json: { error: "unavailable" } }));
   await page.goto("/");
   await page.getByRole("button", { name: /^다낭/ }).click();
   await page.getByRole("button", { name: "일정 만들기" }).click();
